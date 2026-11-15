@@ -1,0 +1,24 @@
+{
+  "name": "@gym/validation",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Zod schemas shared by the API (authoritative) and the apps (UX only)",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@gym/config": "workspace:*",
+    "eslint": "9.39.5",
+    "typescript": "6.0.3",
+    "vitest": "5.1.0"
+  }
+}

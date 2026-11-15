@@ -1,0 +1,10 @@
+node_modules
+pnpm-lock.yaml
+dist
+.next
+.expo
+.turbo
+coverage
+packages/db/src/generated
+packages/db/prisma/migrations
+apps/member/dist

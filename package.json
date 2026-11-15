@@ -1,0 +1,33 @@
+﻿{
+  "name": "gym-platform",
+  "private": true,
+  "description": "Multi-tenant Gym Management & Fitness SaaS platform (monorepo)",
+  "packageManager": "pnpm@12.16.1",
+  "engines": {
+    "node": ">=24.0.0 <25"
+  },
+  "type": "module",
+  "scripts": {
+    "setup": "node scripts/setup-env.mjs",
+    "dev": "turbo run dev --filter=!@gym/member",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "check": "turbo run lint typecheck test",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "db:up": "docker compose up -d --wait postgres",
+    "db:down": "docker compose down",
+    "db:reset-local": "docker compose down -v && docker compose up -d --wait postgres",
+    "db:generate": "pnpm --filter @gym/db generate",
+    "db:migrate": "pnpm --filter @gym/db migrate:dev",
+    "db:deploy": "pnpm --filter @gym/db migrate:deploy",
+    "db:studio": "pnpm --filter @gym/db studio"
+  },
+  "devDependencies": {
+    "prettier": "3.9.10",
+    "turbo": "2.11.10",
+    "typescript": "6.0.3"
+  }
+}

@@ -1,0 +1,9 @@
+packages:
+  - 'apps/*'
+  - 'packages/*'
+# Only these dependencies may run install scripts (supply-chain protection).
+# Review any new entry before adding it.
+allowBuilds:
+  '@prisma/engines': true
+  prisma: true
+  esbuild: true

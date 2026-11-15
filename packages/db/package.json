@@ -1,0 +1,35 @@
+{
+  "name": "@gym/db",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Prisma schema, migrations and database client",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "generate": "prisma generate",
+    "migrate:dev": "prisma migrate dev",
+    "migrate:deploy": "prisma migrate deploy",
+    "migrate:status": "prisma migrate status",
+    "studio": "prisma studio",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1"
+  },
+  "devDependencies": {
+    "@gym/config": "workspace:*",
+    "@types/node": "24.19.2",
+    "@types/pg": "8.23.1",
+    "dotenv": "18.0.9",
+    "eslint": "9.39.5",
+    "pg": "8.23.1",
+    "prisma": "7.10.1",
+    "typescript": "6.0.3",
+    "vitest": "5.1.0"
+  }
+}

@@ -1,0 +1,47 @@
+# dependencies
+node_modules/
+
+# build output
+dist/
+.next/
+out/
+build/
+*.tsbuildinfo
+next-env.d.ts
+
+# generated
+packages/db/src/generated/
+
+# turbo
+.turbo/
+
+# testing
+coverage/
+
+# env files (only .env.example is committed)
+.env
+.env.*
+!.env.example
+
+# expo / react native
+.expo/
+apps/member/android/
+apps/member/ios/
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/*
+!.vscode/extensions.json
+.idea/

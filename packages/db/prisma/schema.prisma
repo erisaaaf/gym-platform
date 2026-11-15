@@ -1,0 +1,14 @@
+// Gym Platform database schema.
+//
+// Phase 1: infrastructure only. No business models yet.
+// Models are added phase by phase through versioned migrations.
+// See docs/DATABASE_SCHEMA.md for the planned design and ownership rules.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}

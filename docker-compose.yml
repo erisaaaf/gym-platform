@@ -1,0 +1,29 @@
+# LOCAL DEVELOPMENT ONLY. These passwords are not secrets and must never be used elsewhere.
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: gym-platform-postgres
+    restart: unless-stopped
+    # Host port 5440 (not 5432) avoids clashing with other local PostgreSQL installs.
+    ports:
+      - '5440:5432'
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres_local_only
+      POSTGRES_DB: postgres
+      GYM_DB_NAME: gym_platform
+      GYM_TEST_DB_NAME: gym_platform_test
+      GYM_MIGRATOR_PASSWORD: migrator_local_only
+      GYM_APP_PASSWORD: app_local_only
+    volumes:
+      - gym-postgres-data:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+      - ./packages/db/sql:/gym-sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d gym_platform']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  gym-postgres-data:

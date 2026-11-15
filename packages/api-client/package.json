@@ -1,0 +1,25 @@
+{
+  "name": "@gym/api-client",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Typed HTTP client for the Gym API, used by the web and mobile apps",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@gym/validation": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@gym/config": "workspace:*",
+    "eslint": "9.39.5",
+    "typescript": "6.0.3",
+    "vitest": "5.1.0"
+  }
+}

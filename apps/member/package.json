@@ -1,0 +1,31 @@
+{
+  "name": "@gym/member",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Member mobile app (Expo). One codebase, one branded store build per gym (Phase 4/14).",
+  "main": "index.ts",
+  "scripts": {
+    "dev": "expo start",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "bundle:check": "expo export --platform android --output-dir dist"
+  },
+  "dependencies": {
+    "@gym/api-client": "workspace:*",
+    "@gym/validation": "workspace:*",
+    "expo": "58.0.23",
+    "expo-status-bar": "58.0.4",
+    "react": "19.3.0",
+    "react-native": "0.88.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@gym/config": "workspace:*",
+    "@types/react": "19.3.0",
+    "eslint": "9.39.5",
+    "eslint-config-expo": "58.0.4",
+    "typescript": "6.0.3"
+  }
+}
