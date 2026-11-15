@@ -1,4 +1,4 @@
-﻿{
+{
   "name": "gym-platform",
   "private": true,
   "description": "Multi-tenant Gym Management & Fitness SaaS platform (monorepo)",
@@ -14,7 +14,8 @@
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
-    "check": "turbo run lint typecheck test",
+    "check": "node scripts/check-files.mjs && turbo run lint typecheck test",
+    "check:files": "node scripts/check-files.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "db:up": "docker compose up -d --wait postgres",
