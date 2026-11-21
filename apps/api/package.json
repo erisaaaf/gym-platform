@@ -10,15 +10,20 @@
     "start": "node --env-file-if-exists=.env dist/server.js",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "seed:super-admin": "tsx --env-file-if-exists=.env scripts/seed-super-admin.ts",
+    "bench:password": "tsx scripts/bench-password.ts",
+    "test:e2e": "tsx --env-file-if-exists=.env test-e2e/web-proxy.e2e.ts"
   },
   "dependencies": {
     "@fastify/cors": "11.4.1",
     "@fastify/helmet": "13.2.0",
     "@gym/db": "workspace:*",
     "@gym/validation": "workspace:*",
+    "@node-rs/argon2": "2.2.2",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
+    "better-auth": "1.7.27",
     "fastify": "5.12.8",
     "zod": "4.6.7"
   },

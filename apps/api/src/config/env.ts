@@ -22,6 +22,32 @@ const envSchema = z.object({
       message: 'must be a postgresql:// connection string',
     }),
   CORS_ORIGINS: commaSeparatedUrls,
+  /** Public origin of the API itself (e.g. https://api.example.com). */
+  API_PUBLIC_URL: z.url(),
+  /** Signs session tokens (TD-024). At least 32 characters; never a placeholder. */
+  BETTER_AUTH_SECRET: z
+    .string()
+    .min(32, 'must be at least 32 characters')
+    .refine((value) => !/change[-_ ]?me|example|placeholder|secret123/i.test(value), {
+      message: 'looks like a placeholder; generate a random value',
+    }),
+  /** Browser origins of the Gym Dashboard (and other `app` surface web clients). */
+  APP_TRUSTED_ORIGINS: commaSeparatedUrls,
+  /** Browser origins of the Super Admin app. */
+  PLATFORM_TRUSTED_ORIGINS: commaSeparatedUrls,
+  /**
+   * Reverse proxies whose X-Forwarded-For is trusted (IPs or CIDRs, comma-separated).
+   * Empty: the TCP peer address is the client IP.
+   */
+  TRUSTED_PROXIES: z
+    .string()
+    .default('')
+    .transform((value) =>
+      value
+        .split(',')
+        .map((entry) => entry.trim())
+        .filter(Boolean),
+    ),
 });
 
 export type Env = z.infer<typeof envSchema>;

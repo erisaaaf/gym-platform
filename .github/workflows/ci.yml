@@ -4,6 +4,10 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Weekly run (Monday 06:00 UTC) so new advisories fail the audit step even without a code
+  # change. A backstop only: Dependabot alerts are the primary, actionable signal (TD-028).
+  schedule:
+    - cron: '0 6 * * 1'
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -49,6 +53,9 @@ jobs:
       - name: Check file encodings and JSON
         run: node scripts/check-files.mjs
 
+      - name: Check Better Auth packages share one exact version (TD-023)
+        run: node scripts/check-auth-versions.mjs
+
       - uses: pnpm/action-setup@v5
 
       - uses: actions/setup-node@v7
@@ -87,6 +94,11 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+      # TD-026 / TD-024: sign-in, cookie isolation, CSRF, client-IP forwarding and rate
+      # limiting through the real Next.js proxies and the built API (production mode).
+      - name: End-to-end auth through the web proxies
+        run: pnpm --filter @gym/api test:e2e
 
       - name: Bundle member app (Android)
         run: pnpm --filter @gym/member bundle:check

@@ -1,6 +1,7 @@
 import { assertRestrictedRuntimeRole, checkDatabaseConnection, createPrismaClient } from '@gym/db';
 import { buildApp } from './app';
 import { loadEnv } from './config/env';
+import { setupAuth } from './modules/auth';
 
 async function main() {
   const env = loadEnv();
@@ -18,9 +19,19 @@ async function main() {
   // Row-Level Security or change the schema.
   await assertRestrictedRuntimeRole(db);
 
+  const auth = setupAuth({
+    db,
+    secret: env.BETTER_AUTH_SECRET,
+    baseURL: env.API_PUBLIC_URL,
+    appTrustedOrigins: env.APP_TRUSTED_ORIGINS,
+    platformTrustedOrigins: env.PLATFORM_TRUSTED_ORIGINS,
+    // Secure cookies everywhere except plain-HTTP local development.
+    secureCookies: env.API_PUBLIC_URL.startsWith('https://') || env.NODE_ENV === 'production',
+  });
+
   const app = await buildApp(
-    { logger, corsOrigins: env.CORS_ORIGINS },
-    { checkDatabase: () => checkDatabaseConnection(db) },
+    { logger, corsOrigins: env.CORS_ORIGINS, trustProxy: env.TRUSTED_PROXIES },
+    { checkDatabase: () => checkDatabaseConnection(db), auth },
   );
 
   const shutdown = async (signal: string) => {

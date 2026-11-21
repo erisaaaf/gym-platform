@@ -1,0 +1,22 @@
+# TD-028: dependency and security monitoring.
+# Security alerts and security updates must also be enabled in the repository settings
+# (Settings → Code security). Alerts notify the repository owner; they are the primary signal.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 10
+    groups:
+      better-auth:
+        patterns: ['better-auth', '@better-auth/*']
+      prisma:
+        patterns: ['prisma', '@prisma/*']
+      dev-tooling:
+        dependency-type: development
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

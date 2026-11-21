@@ -1,6 +1,6 @@
 # Project Roadmap
 
-> Last updated: 2026-11-15 · Current phase: **Phase 1: Completed locally** (first CI run pending)
+> Last updated: 2026-11-16 · Current phase: **Phase 2: In Progress**
 
 Status values: `Not Started` · `In Progress` · `Blocked` · `Completed`.
 A phase is `Completed` only when **every** completion criterion has been verified
@@ -8,23 +8,23 @@ and its Phase Completion Report has been written.
 
 ## Overview
 
-| Phase | Name                                         | Depends on                           | Status            |
-| ----- | -------------------------------------------- | ------------------------------------ | ----------------- |
-| 0     | Product Planning & Technical Specification   | —                                    | Completed         |
-| 1     | Project Setup & Infrastructure               | 0                                    | Completed locally |
-| 2     | Authentication, Database & Security          | 1                                    | Not Started       |
-| 3     | Super Admin Platform                         | 2                                    | Not Started       |
-| 4     | Gym Configuration & White-Label Foundation   | 3                                    | Not Started       |
-| 5     | Gym Management Dashboard                     | 2, 4                                 | Not Started       |
-| 6     | Members & Membership Management              | 5                                    | Not Started       |
-| 7     | Payments, Invoices & Financial Management    | 6                                    | Not Started       |
-| 8     | Attendance, QR Check-in & Class Management   | 6 (7 for balance-based access rules) | Not Started       |
-| 9     | Member Mobile Application MVP                | 4, 6, 7, 8                           | Not Started       |
-| 10    | Workout & Fitness Tracking                   | 9                                    | Not Started       |
-| 11    | Trainer Portal & Coaching                    | 5, 10                                | Not Started       |
-| 12    | Advanced Fitness & Member Engagement         | 10, 11                               | Not Started       |
-| 13    | AI & Business Intelligence                   | 7, 8, 10 (data must exist first)     | Not Started       |
-| 14    | White-Label Distribution & Production Launch | 9 (pilot), all (full launch)         | Not Started       |
+| Phase | Name                                         | Depends on                           | Status      |
+| ----- | -------------------------------------------- | ------------------------------------ | ----------- |
+| 0     | Product Planning & Technical Specification   | —                                    | Completed   |
+| 1     | Project Setup & Infrastructure               | 0                                    | Completed   |
+| 2     | Authentication, Database & Security          | 1                                    | In Progress |
+| 3     | Super Admin Platform                         | 2                                    | Not Started |
+| 4     | Gym Configuration & White-Label Foundation   | 3                                    | Not Started |
+| 5     | Gym Management Dashboard                     | 2, 4                                 | Not Started |
+| 6     | Members & Membership Management              | 5                                    | Not Started |
+| 7     | Payments, Invoices & Financial Management    | 6                                    | Not Started |
+| 8     | Attendance, QR Check-in & Class Management   | 6 (7 for balance-based access rules) | Not Started |
+| 9     | Member Mobile Application MVP                | 4, 6, 7, 8                           | Not Started |
+| 10    | Workout & Fitness Tracking                   | 9                                    | Not Started |
+| 11    | Trainer Portal & Coaching                    | 5, 10                                | Not Started |
+| 12    | Advanced Fitness & Member Engagement         | 10, 11                               | Not Started |
+| 13    | AI & Business Intelligence                   | 7, 8, 10 (data must exist first)     | Not Started |
+| 14    | White-Label Distribution & Production Launch | 9 (pilot), all (full launch)         | Not Started |
 
 ```mermaid
 graph LR
@@ -98,8 +98,8 @@ Vitest; GitHub Actions CI.
 - Missing/invalid environment variables fail fast with a clear error
 - README documents setup in ≤ 10 steps; a second machine can follow it
 
-**Status:** Completed locally (2026-11-15). All criteria verified on the development machine;
-CI is written but has not run yet (no remote). See IMPLEMENTATION_STATUS.md §3.
+**Status:** Completed (2026-11-16). All criteria verified locally and in GitHub Actions
+(CI run #3, commit `0efda13`). See IMPLEMENTATION_STATUS.md §3.
 Additional foundation delivered: two database roles (TD-022) with automated tests, and an API
 startup guard that refuses roles able to bypass RLS. Shared packages `permissions`, `domain`
 and `ui-*` are intentionally created in the phases that first need them.

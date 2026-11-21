@@ -7,3 +7,10 @@ allowBuilds:
   '@prisma/engines': true
   prisma: true
   esbuild: true
+# Security overrides (TD-028). Each entry: advisory, reason, and when to remove it.
+overrides:
+  # GHSA-7589-6fvf-x4pw (high, ReDoS in Schema.TemplateLiteral), published 2026-11-19.
+  # Pulled in by @prisma/config 7.10.1, which pins effect@3.20.0; no Prisma release has the
+  # fix yet. Not exploitable here (only parses our own prisma.config.ts), patched anyway.
+  # Remove once @prisma/config depends on effect >= 3.22.1.
+  effect: 3.22.1

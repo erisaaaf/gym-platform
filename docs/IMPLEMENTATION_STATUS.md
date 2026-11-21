@@ -1,28 +1,34 @@
 # Implementation Status
 
-> Last updated: 2026-11-15 · **Current phase: Phase 1, Completed locally (pending first commit and first CI run)**
+> Last updated: 2026-11-21 · **Current phase: Phase 2, In Progress**
 
 ## 1. Phase status
 
-| Phase                                  | Status                              | Notes                                                                                                              |
-| -------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| 0: Planning & Specification            | **Completed** (approved 2026-11-05) | Amendments recorded in TECHNICAL_DECISIONS.md                                                                      |
-| 1: Setup & Infrastructure              | **Completed locally**               | All criteria verified locally (§3). The CI workflow is written but has not run yet, because the repo has no remote |
-| 2: Authentication, Database & Security | Not Started                         | Next phase. Needs approval to start                                                                                |
-| 3–14                                   | Not Started                         | —                                                                                                                  |
+| Phase                                  | Status                              | Notes                                                            |
+| -------------------------------------- | ----------------------------------- | ---------------------------------------------------------------- |
+| 0: Planning & Specification            | **Completed** (approved 2026-11-05) | Amendments recorded in TECHNICAL_DECISIONS.md                    |
+| 1: Setup & Infrastructure              | **Completed** (2026-11-16)          | Verified locally and in GitHub Actions (CI #3, commit `0efda13`) |
+| 2: Authentication, Database & Security | **In Progress**                     | Started 2026-11-16 (approved)                                    |
+| 3–14                                   | Not Started                         | —                                                                |
 
 ## 2. History
 
 - **2026-11-03: Audit.** The original folder was empty (no code, no git). The product owner chose a **fresh start**; other gym projects on the machine are not the base.
 - **2026-11-05: Phase 0 approved** with amendments (TD-004, TD-006, TD-007, TD-008, TD-017).
 - **2026-11-12: Repository moved** from `OneDrive\Desktop\erisa\Gym-Managment` to **`C:\dev\gym-platform`**, because OneDrive sync made dependency installs hang. The old folder is an untouched pre-install copy and can be deleted by the owner.
-- **2026-11-15: Phase 1** foundations completed and verified locally.
+- **2026-11-15: Phase 1** foundations completed and verified locally. Initial commit `2ff63c9`, pushed to the private repo `github.com/erisaaaf/gym-platform`.
+- **2026-11-15: First two CI runs failed; both were fixed at the root.**
+  1. `package.json` had a UTF-8 BOM (written by Windows PowerShell `Set-Content`), which strict `JSON.parse` in `pnpm/action-setup` rejects. Fixed, and `scripts/check-files.mjs` added as the first CI step. GitHub Actions also updated to Node 24 versions (`787a2bb`).
+  2. `prisma generate` required `DATABASE_URL`, which Turborepo's strict environment mode hides from tasks. Generate now needs no credentials, while connecting commands still fail clearly (`0efda13`). The full workflow was verified in Linux containers before pushing.
+- **2026-11-16: CI #3 green. Phase 1 completed. Phase 2 started.**
+- **2026-11-21: TD-023, TD-026, TD-027 approved with conditions. Advisory review, TD-024 threat model, Argon2id revision, TD-028 and TD-029 written. Auth implementation not started.**
+- **2026-11-21: TD-025, TD-028, TD-029 approved. TD-024 option B evaluated in an isolated spike (better-auth 1.7.27); report awaiting review.**
 
 ## 3. Phase 1: what exists and how it was verified
 
 | Area              | Implemented                                                                                                                                                                                          | Verified by                                                                                                      |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Git               | Repository on `main`, `.gitignore` (env files, builds, native folders, signing keys), `.gitattributes` (LF)                                                                                          | Inspection. No commit yet (awaiting approval)                                                                    |
+| Git               | Repository on `main`, `.gitignore` (env files, builds, native folders, signing keys), `.gitattributes` (LF)                                                                                          | Private GitHub repo `erisaaaf/gym-platform`                                                                      |
 | Monorepo          | pnpm 12.16.1 workspaces + Turborepo 2.11; 4 apps, 4 packages                                                                                                                                         | `pnpm install --frozen-lockfile` exit 0                                                                          |
 | Supply chain      | Install scripts allowed **only** for `prisma`, `@prisma/engines`, `esbuild`; pnpm minimum-release-age policy active with **no** exclusions                                                           | Lockfile passes policy (1,134 entries)                                                                           |
 | TypeScript        | Strict mode + `noUncheckedIndexedAccess` everywhere (TS 6.0.3)                                                                                                                                       | `pnpm typecheck`: 8/8                                                                                            |
@@ -36,10 +42,23 @@
 | Web apps          | `dashboard` (:3000), `platform` (:3001): Next.js 16.4, security headers, no `X-Powered-By`, server-side env validation, live API/DB status page                                                      | Production build + run. Status shows _Connected_, and _Unreachable_ when the API is stopped. `pnpm dev` verified |
 | Member app        | Expo SDK 58, validated config, live API status screen, accessible button                                                                                                                             | Typecheck, lint, Metro Android bundle (695 modules)                                                              |
 | Environment       | `.env.example` per app/package; `pnpm setup` creates `.env` files; all services validate at startup                                                                                                  | Tests + manual invalid-`PORT` run                                                                                |
-| CI                | GitHub Actions: frozen install, format, audit (high+), DB role setup with the **same SQL** as local, migrations, lint, typecheck, tests with real Postgres, builds, mobile bundle                    | Written. **Not yet executed** (needs a GitHub remote)                                                            |
+| CI                | GitHub Actions: frozen install, format, audit (high+), DB role setup with the **same SQL** as local, migrations, lint, typecheck, tests with real Postgres, builds, mobile bundle                    | **Green** on GitHub Actions (run #3)                                                                             |
 | Docs              | README (setup, commands, roles, git workflow); this file; decision log updated                                                                                                                       | Setup steps executed end-to-end                                                                                  |
 
 **Test totals:** 33 tests, all passing (validation 3, api-client 5, db 6, api 19).
+
+## 3a. Phase 2 progress
+
+| Step                                                                                                            | Status                                                                                                                                                                                                               |
+| --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Authentication library evaluation + spike                                                                    | **Done**. Better Auth recommended (TD-023). Spike in an isolated scratch project; nothing installed in the repo                                                                                                      |
+| 2. Auth schema, Better Auth integration (hashed sessions, Argon2id, rate limits, 2FA policy, seed), web proxies | **Done locally** (2026-11-21): 81 unit/integration tests + 14 end-to-end proxy checks pass. CI pending. Next: permissions package, tenancy tables, tenant guard + RLS, isolation tests T1–T8 and privacy tests P1–P6 |
+| Decisions TD-023 to TD-029                                                                                      | 2026-11-21: TD-023, TD-025, TD-026, TD-027, TD-028, TD-029 approved with conditions. TD-024 pending: option B evaluated (report in TECHNICAL_DECISIONS), awaiting product-owner review                               |
+| 2. Schema: users, sessions, gyms, memberships, roles, platform admins, audit log                                | Not started (blocked on approval)                                                                                                                                                                                    |
+| 3. Authentication (Fastify integration, web proxy, mobile bearer, 2FA for Super Admin)                          | Not started                                                                                                                                                                                                          |
+| 4. Authorization (permissions package, role → permission map)                                                   | Not started                                                                                                                                                                                                          |
+| 5. Tenant isolation layers 1–3 (request guard, scoped client, RLS)                                              | Not started                                                                                                                                                                                                          |
+| 6. Cross-tenant isolation + privacy test suites                                                                 | Not started                                                                                                                                                                                                          |
 
 ## 4. Deliberately not built in Phase 1
 
@@ -60,12 +79,11 @@ None known.
 
 ## 6. Technical debt
 
-| ID        | Description                                                                                  | Accepted because                                                                                                                                                                        | Risk                                                             | Fix by                                             |
-| --------- | -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | -------------------------------------------------- |
-| TDEBT-001 | ESLint pinned to 9.39.5 (marked deprecated; 10.x is current)                                 | `eslint-plugin-import`, `jsx-a11y` and `react` (used by the Next.js and Expo lint configs) don't support ESLint 10 yet. Running unsupported would risk broken or silently skipped rules | Low: development tool only, never shipped                        | Upgrade when those plugins support ESLint 10       |
-| TDEBT-002 | `pnpm audit`: 1 low (esbuild dev server, Windows file read) and 1 moderate (minimatch ReDoS) | Both are transitive **dev/build tooling** (Vitest → Vite → esbuild; Expo fingerprint → minimatch). We don't run esbuild's dev server. Forcing versions could break the tools            | Low: not in shipped code                                         | Re-check each phase; resolve when upstream updates |
-| TDEBT-003 | TypeScript 6.0 instead of 7.0                                                                | `typescript-eslint` supports `< 6.1`                                                                                                                                                    | None                                                             | When typescript-eslint supports 7                  |
-| TDEBT-004 | CI has never run                                                                             | No GitHub remote yet                                                                                                                                                                    | Medium: a CI-only problem (e.g. Linux path case) would go unseen | First push                                         |
+| ID        | Description                                                                                  | Accepted because                                                                                                                                                                        | Risk                                      | Fix by                                             |
+| --------- | -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- | -------------------------------------------------- |
+| TDEBT-001 | ESLint pinned to 9.39.5 (marked deprecated; 10.x is current)                                 | `eslint-plugin-import`, `jsx-a11y` and `react` (used by the Next.js and Expo lint configs) don't support ESLint 10 yet. Running unsupported would risk broken or silently skipped rules | Low: development tool only, never shipped | Upgrade when those plugins support ESLint 10       |
+| TDEBT-002 | `pnpm audit`: 1 low (esbuild dev server, Windows file read) and 1 moderate (minimatch ReDoS) | Both are transitive **dev/build tooling** (Vitest → Vite → esbuild; Expo fingerprint → minimatch). We don't run esbuild's dev server. Forcing versions could break the tools            | Low: not in shipped code                  | Re-check each phase; resolve when upstream updates |
+| TDEBT-003 | TypeScript 6.0 instead of 7.0                                                                | `typescript-eslint` supports `< 6.1`                                                                                                                                                    | None                                      | When typescript-eslint supports 7                  |
 
 ## 7. Environment notes (this development machine)
 
@@ -85,3 +103,10 @@ None known.
 2. TD-008 sub-question: cross-gym visibility of a member's own history (needed by Phase 10).
 3. TD-013: production hosting, budget and data residency (needed before pilot launch).
 4. TD-020: app store account ownership (needed before pilot launch).
+
+## Security events (TD-028 log)
+
+| Date       | Advisory                                       | Severity | Affected?                                                                                                             | Action, owner, deadline                                                                                                                             |
+| ---------- | ---------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-11-21 | GHSA-7589-6fvf-x4pw, `effect` ≤ 3.22.0 (ReDoS) | High     | Present via `@prisma/config` 7.10.1 (pinned `effect@3.20.0`). Not exploitable: only parses our own `prisma.config.ts` | Patched same day with a pnpm override to `effect@3.22.1` (`pnpm-workspace.yaml`). Owner: engineering. Remove the override when Prisma ships the fix |
+| 2026-11-21 | esbuild (low), minimatch (moderate)            | Low/Mod. | Dev tooling only (TDEBT-002)                                                                                          | Accepted; reviewed at the next scheduled update (by 2026-12-21). Owner: engineering                                                                 |

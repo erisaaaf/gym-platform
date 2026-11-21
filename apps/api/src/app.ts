@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import Fastify, { type FastifyServerOptions } from 'fastify';
+import { registerAuthRoutes, type AuthRouteDeps } from './modules/auth/auth.routes';
 import { healthRoutes, type HealthDependencies } from './modules/health/health.routes';
 import { registerErrorHandling } from './plugins/error-handler';
 
@@ -9,9 +10,17 @@ export interface AppOptions {
   logger: FastifyServerOptions['logger'];
   /** Browser origins allowed to call the API. Everything else is refused by CORS. */
   corsOrigins: string[];
+  /**
+   * Fastify `trustProxy`: which proxies may set X-Forwarded-For. `false` = only the TCP peer
+   * counts. Rate limiting relies on this, so it must list only our own proxies.
+   */
+  trustProxy?: string[] | false;
 }
 
-export type AppDependencies = HealthDependencies;
+export type AppDependencies = HealthDependencies & {
+  /** Authentication (Phase 2). Optional so infrastructure tests can run without it. */
+  auth?: AuthRouteDeps;
+};
 
 /**
  * Builds the Fastify application without starting it. Dependencies are injected so tests
@@ -27,6 +36,7 @@ export async function buildApp(options: AppOptions, deps: AppDependencies) {
     genReqId: () => randomUUID(),
     requestIdHeader: false,
     bodyLimit: 1_048_576, // 1 MB. File uploads will use direct-to-storage URLs (TD-014).
+    trustProxy: options.trustProxy && options.trustProxy.length > 0 ? options.trustProxy : false,
   });
 
   app.addHook('onSend', async (request, reply) => {
@@ -46,6 +56,7 @@ export async function buildApp(options: AppOptions, deps: AppDependencies) {
 
   registerErrorHandling(app);
   healthRoutes(app, deps);
+  if (deps.auth) registerAuthRoutes(app, deps.auth);
 
   return app;
 }
