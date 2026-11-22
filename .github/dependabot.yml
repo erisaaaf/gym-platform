@@ -9,6 +9,21 @@ updates:
       interval: weekly
       day: monday
     open-pull-requests-limit: 10
+    # Majors that are known to break the toolchain. Patch and minor updates of these packages
+    # are still proposed. Remove each entry when its blocker is resolved.
+    ignore:
+      # TDEBT-003: typescript-eslint supports only TypeScript < 6.1 (PR #2: lint fails on TS 7).
+      - dependency-name: 'typescript'
+        update-types: ['version-update:semver-major']
+      # TDEBT-001: eslint-plugin-react/-import/-jsx-a11y (via eslint-config-next) support ESLint <= 9.
+      - dependency-name: 'eslint'
+        update-types: ['version-update:semver-major']
+      # Released in step with ESLint majors; blocked by the same TDEBT-001.
+      - dependency-name: '@eslint/js'
+        update-types: ['version-update:semver-major']
+      # Runtime is Node 24 (.nvmrc); type definitions must not run ahead of it.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
     groups:
       better-auth:
         patterns: ['better-auth', '@better-auth/*']
@@ -16,6 +31,8 @@ updates:
         patterns: ['prisma', '@prisma/*']
       dev-tooling:
         dependency-type: development
+        # Routine updates only. Major dev-tooling updates (e.g. tsup 9) arrive as individual PRs.
+        update-types: ['minor', 'patch']
   - package-ecosystem: github-actions
     directory: /
     schedule:
