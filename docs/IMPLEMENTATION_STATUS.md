@@ -24,6 +24,7 @@
 - **2026-11-21: TD-023, TD-026, TD-027 approved with conditions. Advisory review, TD-024 threat model, Argon2id revision, TD-028 and TD-029 written. Auth implementation not started.**
 - **2026-11-21: TD-025, TD-028, TD-029 approved. TD-024 option B evaluated in an isolated spike (better-auth 1.7.27); report awaiting review.**
 - **2026-11-22: Phase 2 authentication (`bf95b60`) passed CI #4 (2m 26s). TD-024 verified. Next Phase 2 steps (permissions, tenancy tables, tenant isolation + RLS, cross-gym and privacy tests) not started.**
+- **2026-11-22: Dependabot grouping corrected (`27447d3`, CI green). Dependabot PR #2 (grouped dev-tooling update, 9 packages) closed without merging: it included TypeScript 7.0.2, which the current `typescript-eslint` does not support (`pnpm lint` failed). See §6a.**
 
 ## 3. Phase 1: what exists and how it was verified
 
@@ -80,11 +81,34 @@ None known.
 
 ## 6. Technical debt
 
-| ID        | Description                                                                                  | Accepted because                                                                                                                                                                        | Risk                                      | Fix by                                             |
-| --------- | -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- | -------------------------------------------------- |
-| TDEBT-001 | ESLint pinned to 9.39.5 (marked deprecated; 10.x is current)                                 | `eslint-plugin-import`, `jsx-a11y` and `react` (used by the Next.js and Expo lint configs) don't support ESLint 10 yet. Running unsupported would risk broken or silently skipped rules | Low: development tool only, never shipped | Upgrade when those plugins support ESLint 10       |
-| TDEBT-002 | `pnpm audit`: 1 low (esbuild dev server, Windows file read) and 1 moderate (minimatch ReDoS) | Both are transitive **dev/build tooling** (Vitest → Vite → esbuild; Expo fingerprint → minimatch). We don't run esbuild's dev server. Forcing versions could break the tools            | Low: not in shipped code                  | Re-check each phase; resolve when upstream updates |
-| TDEBT-003 | TypeScript 6.0 instead of 7.0                                                                | `typescript-eslint` supports `< 6.1`                                                                                                                                                    | None                                      | When typescript-eslint supports 7                  |
+| ID        | Description                                                                                  | Accepted because                                                                                                                                                                        | Risk                                      | Fix by                                                                                                           |
+| --------- | -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| TDEBT-001 | ESLint pinned to 9.39.5 (marked deprecated; 10.x is current)                                 | `eslint-plugin-import`, `jsx-a11y` and `react` (used by the Next.js and Expo lint configs) don't support ESLint 10 yet. Running unsupported would risk broken or silently skipped rules | Low: development tool only, never shipped | Upgrade when those plugins support ESLint 10. Until then Dependabot ignores ESLint and `@eslint/js` majors (§6a) |
+| TDEBT-002 | `pnpm audit`: 1 low (esbuild dev server, Windows file read) and 1 moderate (minimatch ReDoS) | Both are transitive **dev/build tooling** (Vitest → Vite → esbuild; Expo fingerprint → minimatch). We don't run esbuild's dev server. Forcing versions could break the tools            | Low: not in shipped code                  | Re-check each phase; resolve when upstream updates                                                               |
+| TDEBT-003 | TypeScript 6.0 instead of 7.0                                                                | `typescript-eslint` supports `< 6.1`                                                                                                                                                    | None                                      | When typescript-eslint supports 7. Until then Dependabot ignores TypeScript majors (§6a)                         |
+
+## 6a. Dependency update policy (Dependabot, `27447d3`)
+
+Configured in `.github/dependabot.yml` (TD-028 monitoring):
+
+- **Routine updates grouped:** patch and minor updates of development dependencies arrive
+  together in one weekly "dev-tooling" PR.
+- **Blocked majors ignored** (patch and minor updates of these packages are still proposed):
+
+  | Package                | Why the major is ignored                                              | Remove the rule when           |
+  | ---------------------- | --------------------------------------------------------------------- | ------------------------------ |
+  | `typescript`           | TDEBT-003: `typescript-eslint` supports only TypeScript < 6.1         | TDEBT-003 is resolved          |
+  | `eslint`, `@eslint/js` | TDEBT-001: plugins used by the Next.js lint config support ESLint ≤ 9 | TDEBT-001 is resolved          |
+  | `@types/node`          | Runtime is Node 24 (`.nvmrc`); types must not run ahead of it         | The runtime moves past Node 24 |
+
+- **Other major dev-tooling updates** (e.g. `tsup` 9) arrive as individual PRs and are reviewed
+  one by one.
+- Unchanged: Better Auth and Prisma groups, production dependency PRs, GitHub Actions updates.
+- Note: GitHub applies `ignore` rules to security updates as well. A security fix that exists
+  only in an ignored major would raise an alert but no PR; it is handled manually under TD-028.
+
+**Status:** the grouping issue (majors bundled with routine updates, PR #2) is **resolved**.
+TDEBT-001 and TDEBT-003 stay **open** until their compatibility blockers are resolved.
 
 ## 7. Environment notes (this development machine)
 

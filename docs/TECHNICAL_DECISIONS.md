@@ -574,6 +574,10 @@ format and parameters, verify correct and wrong passwords, and a timing sanity c
   for grouped weekly updates; `pnpm audit --audit-level high` in CI (already in place); a weekly
   scheduled CI run so new advisories surface without a code change; watching security advisories
   on the Better Auth repository.
+- **Update grouping (refined 2026-11-22, `27447d3`):** routine patch/minor dev-tooling updates
+  are grouped; majors blocked by known incompatibilities (TypeScript, ESLint, `@eslint/js`,
+  `@types/node`) are ignored until the blocker is resolved; other major dev-tooling updates are
+  reviewed as individual PRs. Details in IMPLEMENTATION_STATUS.md §6a.
 - **Critical/high with a fix:** assessed the same day it becomes known; patched or mitigated
   **within 48 hours of the fix being available**, through a normal PR with full CI (no skipped
   checks). The pnpm minimum-release-age policy may be bypassed for that one package only,
