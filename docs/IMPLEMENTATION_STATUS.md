@@ -1,6 +1,6 @@
 # Implementation Status
 
-> Last updated: 2026-11-21 · **Current phase: Phase 2, In Progress**
+> Last updated: 2026-11-22 · **Current phase: Phase 2, In Progress**
 
 ## 1. Phase status
 
@@ -23,6 +23,7 @@
 - **2026-11-16: CI #3 green. Phase 1 completed. Phase 2 started.**
 - **2026-11-21: TD-023, TD-026, TD-027 approved with conditions. Advisory review, TD-024 threat model, Argon2id revision, TD-028 and TD-029 written. Auth implementation not started.**
 - **2026-11-21: TD-025, TD-028, TD-029 approved. TD-024 option B evaluated in an isolated spike (better-auth 1.7.27); report awaiting review.**
+- **2026-11-22: Phase 2 authentication (`bf95b60`) passed CI #4 (2m 26s). TD-024 verified. Next Phase 2 steps (permissions, tenancy tables, tenant isolation + RLS, cross-gym and privacy tests) not started.**
 
 ## 3. Phase 1: what exists and how it was verified
 
@@ -49,16 +50,16 @@
 
 ## 3a. Phase 2 progress
 
-| Step                                                                                                            | Status                                                                                                                                                                                                               |
-| --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. Authentication library evaluation + spike                                                                    | **Done**. Better Auth recommended (TD-023). Spike in an isolated scratch project; nothing installed in the repo                                                                                                      |
-| 2. Auth schema, Better Auth integration (hashed sessions, Argon2id, rate limits, 2FA policy, seed), web proxies | **Done locally** (2026-11-21): 81 unit/integration tests + 14 end-to-end proxy checks pass. CI pending. Next: permissions package, tenancy tables, tenant guard + RLS, isolation tests T1–T8 and privacy tests P1–P6 |
-| Decisions TD-023 to TD-029                                                                                      | 2026-11-21: TD-023, TD-025, TD-026, TD-027, TD-028, TD-029 approved with conditions. TD-024 pending: option B evaluated (report in TECHNICAL_DECISIONS), awaiting product-owner review                               |
-| 2. Schema: users, sessions, gyms, memberships, roles, platform admins, audit log                                | Not started (blocked on approval)                                                                                                                                                                                    |
-| 3. Authentication (Fastify integration, web proxy, mobile bearer, 2FA for Super Admin)                          | Not started                                                                                                                                                                                                          |
-| 4. Authorization (permissions package, role → permission map)                                                   | Not started                                                                                                                                                                                                          |
-| 5. Tenant isolation layers 1–3 (request guard, scoped client, RLS)                                              | Not started                                                                                                                                                                                                          |
-| 6. Cross-tenant isolation + privacy test suites                                                                 | Not started                                                                                                                                                                                                          |
+| Step                                                                                                            | Status                                                                                                                                                                                                                     |
+| --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Authentication library evaluation + spike                                                                    | **Done**. Better Auth recommended (TD-023). Spike in an isolated scratch project; nothing installed in the repo                                                                                                            |
+| 2. Auth schema, Better Auth integration (hashed sessions, Argon2id, rate limits, 2FA policy, seed), web proxies | **Done, CI-verified** (CI #4, `bf95b60`, 2026-11-22): 81 unit/integration tests + 14 end-to-end proxy checks. Next: permissions package, tenancy tables, tenant guard + RLS, isolation tests T1–T8 and privacy tests P1–P6 |
+| Decisions TD-023 to TD-029                                                                                      | All approved (2026-11-21). TD-024 option B **verified** in CI #4 (2026-11-22)                                                                                                                                              |
+| 3. Schema                                                                                                       | **Partly done**: users, sessions, accounts, two-factor, rate limits, platform admins (CI-verified). **Not started**: gyms, memberships, membership roles, audit log                                                        |
+| 4. Authentication (Fastify integration, web proxy, mobile bearer, 2FA for Super Admin)                          | **Done, CI-verified** (see step 2)                                                                                                                                                                                         |
+| 5. Authorization (permissions package, role → permission map)                                                   | Not started                                                                                                                                                                                                                |
+| 6. Tenant isolation layers 1–3 (request guard, scoped client, RLS)                                              | Not started                                                                                                                                                                                                                |
+| 7. Cross-tenant isolation (T1–T8) + privacy (P1–P6) test suites                                                 | Not started. **Phase 2 cannot be marked complete until these pass in CI**                                                                                                                                                  |
 
 ## 4. Deliberately not built in Phase 1
 

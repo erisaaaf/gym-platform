@@ -240,17 +240,17 @@ previous release. New `allowBuilds` entries need review.
 
 ## Phase 2 decisions
 
-Status summary (2026-11-21):
+Status summary (2026-11-22):
 
-| ID     | Topic                                   | Status                                                    |
-| ------ | --------------------------------------- | --------------------------------------------------------- |
-| TD-023 | Better Auth, minimal surface            | **Approved 2026-11-21 with conditions**                   |
-| TD-024 | Session token storage                   | **Approved — Option B** (conditional on integration + CI) |
-| TD-025 | Password hashing                        | **Approved 2026-11-21** (Argon2id, with conditions)       |
-| TD-026 | Same-origin `/api` proxy per web app    | **Approved 2026-11-21 with conditions**                   |
-| TD-027 | No public self-sign-up                  | **Approved 2026-11-21 with conditions**                   |
-| TD-028 | Security patch and monitoring policy    | **Approved 2026-11-21** (with additions)                  |
-| TD-029 | Which roles must use two-factor sign-in | **Approved 2026-11-21** (with conditions)                 |
+| ID     | Topic                                   | Status                                                       |
+| ------ | --------------------------------------- | ------------------------------------------------------------ |
+| TD-023 | Better Auth, minimal surface            | **Approved 2026-11-21 with conditions**                      |
+| TD-024 | Session token storage                   | **Verified 2026-11-22 — Option B** (CI #4, commit `bf95b60`) |
+| TD-025 | Password hashing                        | **Approved 2026-11-21** (Argon2id, with conditions)          |
+| TD-026 | Same-origin `/api` proxy per web app    | **Approved 2026-11-21 with conditions**                      |
+| TD-027 | No public self-sign-up                  | **Approved 2026-11-21 with conditions**                      |
+| TD-028 | Security patch and monitoring policy    | **Approved 2026-11-21** (with additions)                     |
+| TD-029 | Which roles must use two-factor sign-in | **Approved 2026-11-21** (with conditions)                    |
 
 ### TD-023: Authentication library: Better Auth (1.7.x), minimal feature surface · **Approved 2026-11-21 with conditions**
 
@@ -308,7 +308,7 @@ requests were accepted under test. The configuration now sets `disableOriginChec
 `disableCSRFCheck: false` explicitly, so protection never depends on `NODE_ENV`. Tests and the
 end-to-end proxy run assert the 403.
 
-### TD-024: Session token storage · **Approved 2026-11-21 — Option B** (conditional on repository integration and CI)
+### TD-024: Session token storage · **Approved 2026-11-21 — Option B · Verified 2026-11-22** (CI #4, commit `bf95b60`)
 
 **Decision 2026-11-21: Approved — Option B** (hashed session tokens), conditional on
 integration into this repository and the required tests passing in CI. Until then the status
@@ -345,7 +345,7 @@ The database also enforces hashing: `CHECK (token ~ '^sha256:[A-Za-z0-9_-]{43}$'
 `POST /v1/auth/sessions/revoke-others` (same under `/v1/platform/auth`). Tests:
 `apps/api/test/auth/*.test.ts` (S1–S7, replacements, adapter compatibility) and
 `apps/api/test-e2e/web-proxy.e2e.ts` (through the real Next.js proxies). All pass locally;
-TD-024 becomes "implemented and verified" when the same suites pass in GitHub Actions.
+**Verified 2026-11-22:** GitHub Actions CI #4 on commit `bf95b60` passed (unit, integration and end-to-end proxy suites, all conditions above). Status: implemented and verified. The conditions above stay in force: any Better Auth upgrade must pass the adapter compatibility test and S1–S7 again.
 
 **Product-owner decision 2026-11-21:** option B approved **for isolated evaluation only**.
 TD-024 stays pending until the product owner reviews the option B test report. The wrapper
