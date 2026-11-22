@@ -22,11 +22,11 @@
   },
   "devDependencies": {
     "@gym/config": "workspace:*",
-    "@types/node": "24.19.2",
+    "@types/node": "26.6.6",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
-    "eslint": "9.39.5",
-    "eslint-config-next": "16.4.5",
-    "typescript": "6.0.3"
+    "eslint": "10.15.0",
+    "eslint-config-next": "16.4.6",
+    "typescript": "7.0.2"
   }
 }
