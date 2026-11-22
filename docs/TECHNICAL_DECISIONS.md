@@ -600,6 +600,10 @@ format and parameters, verify correct and wrong passwords, and a timing sanity c
 | Trainer                   | Optional (encouraged)                                        | Sees only assigned members' shared data (Rule 6) |
 | Member                    | Optional                                                     | Mobile convenience                               |
 
+**Implementation (2026-11-22): implemented; GitHub CI verification pending.** Rule in `gymRolesRequireTwoFactor`
+(`packages/permissions`); enforced in the API session guard (account-wide: any gym) and in
+`requireGymPermission` (per gym). Tests in `apps/api/test/authz/`.
+
 Enforced on the **server**: a user with a mandatory role and no verified 2FA gets a session that
 can reach only the 2FA enrolment endpoints. Tested.
 

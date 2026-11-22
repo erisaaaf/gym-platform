@@ -67,9 +67,13 @@ describe('API application', () => {
 
     it('maps AppError subclasses to their status and code', async () => {
       app = await makeApp();
-      app.get('/forbidden-probe', async () => {
-        throw new ForbiddenError();
-      });
+      app.get(
+        '/forbidden-probe',
+        { config: { access: 'public', reason: 'test-only route for the error handler' } },
+        async () => {
+          throw new ForbiddenError();
+        },
+      );
       const res = await app.inject({ method: 'GET', url: '/forbidden-probe' });
       expect(res.statusCode).toBe(403);
       expect(res.json().error.code).toBe('FORBIDDEN');
@@ -77,9 +81,13 @@ describe('API application', () => {
 
     it('hides internal error details from clients', async () => {
       app = await makeApp();
-      app.get('/boom', async () => {
-        throw new Error('secret connection string leaked');
-      });
+      app.get(
+        '/boom',
+        { config: { access: 'public', reason: 'test-only route for the error handler' } },
+        async () => {
+          throw new Error('secret connection string leaked');
+        },
+      );
       const res = await app.inject({ method: 'GET', url: '/boom' });
       expect(res.statusCode).toBe(500);
       expect(res.json().error).toMatchObject({
@@ -91,7 +99,11 @@ describe('API application', () => {
 
     it('rejects malformed JSON with a 400 in the standard format', async () => {
       app = await makeApp();
-      app.post('/echo', async (request) => request.body);
+      app.post(
+        '/echo',
+        { config: { access: 'public', reason: 'test-only route for the error handler' } },
+        async (request) => request.body,
+      );
       const res = await app.inject({
         method: 'POST',
         url: '/echo',

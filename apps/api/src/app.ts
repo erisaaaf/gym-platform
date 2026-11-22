@@ -2,7 +2,14 @@ import { randomUUID } from 'node:crypto';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import Fastify, { type FastifyServerOptions } from 'fastify';
+import { enforceRouteClassification, type RouteAccessRecord } from './lib/route-access';
 import { registerAuthRoutes, type AuthRouteDeps } from './modules/auth/auth.routes';
+import {
+  createAuthorization,
+  type Authorization,
+  type MembershipResolver,
+} from './modules/authz/authorization';
+import { authzRoutes } from './modules/authz/authz.routes';
 import { healthRoutes, type HealthDependencies } from './modules/health/health.routes';
 import { registerErrorHandling } from './plugins/error-handler';
 
@@ -20,7 +27,21 @@ export interface AppOptions {
 export type AppDependencies = HealthDependencies & {
   /** Authentication (Phase 2). Optional so infrastructure tests can run without it. */
   auth?: AuthRouteDeps;
+  /**
+   * Resolves a user's active roles in a gym. Defaults to "no membership" (deny all gym
+   * permissions) until the tenancy tables exist.
+   */
+  membershipResolver?: MembershipResolver;
 };
+
+declare module 'fastify' {
+  interface FastifyInstance {
+    /** Authorization preHandlers (present when auth is configured). */
+    authorization?: Authorization;
+    /** Every registered route with its access classification (M1). */
+    routeAccess: RouteAccessRecord[];
+  }
+}
 
 /**
  * Builds the Fastify application without starting it. Dependencies are injected so tests
@@ -39,6 +60,9 @@ export async function buildApp(options: AppOptions, deps: AppDependencies) {
     trustProxy: options.trustProxy && options.trustProxy.length > 0 ? options.trustProxy : false,
   });
 
+  // M1: must be installed before any route is registered. Unclassified routes fail startup.
+  app.decorate('routeAccess', enforceRouteClassification(app));
+
   app.addHook('onSend', async (request, reply) => {
     void reply.header('x-request-id', request.id);
   });
@@ -56,7 +80,19 @@ export async function buildApp(options: AppOptions, deps: AppDependencies) {
 
   registerErrorHandling(app);
   healthRoutes(app, deps);
-  if (deps.auth) registerAuthRoutes(app, deps.auth);
+  if (deps.auth) {
+    const guards = registerAuthRoutes(app, {
+      ...deps.auth,
+      ...(deps.membershipResolver ? { membershipResolver: deps.membershipResolver } : {}),
+    });
+    const authorization = createAuthorization({
+      db: deps.auth.db,
+      requireSession: guards.requireSession,
+      ...(deps.membershipResolver ? { membershipResolver: deps.membershipResolver } : {}),
+    });
+    app.decorate('authorization', authorization);
+    authzRoutes(app, guards.requireSession, deps.auth.db);
+  }
 
   return app;
 }

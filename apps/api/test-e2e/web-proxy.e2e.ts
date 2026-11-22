@@ -64,7 +64,9 @@ const resetRateLimits = () => adminDb!.$executeRawUnsafe('TRUNCATE rate_limits')
 
 async function main() {
   await resetAuthTables();
-  const user = await createUser();
+  // A Super Admin (not yet 2FA-enrolled): only Super Admins can sign in on the platform
+  // surface (review fix M5); sign-in and get-session stay reachable before enrolment.
+  const user = await createUser({ platformAdmin: true });
 
   start('api', 'node', ['dist/server.js'], resolve(repo, 'apps/api'), {
     NODE_ENV: 'production',
@@ -154,6 +156,29 @@ async function main() {
     (await session(`${PLATFORM}/api/v1/platform/auth/get-session`, `${dash!.pair}; ${plat!.pair}`))
       .email === user.email,
   );
+
+  // 2b. M5: an ordinary account cannot sign in on the Super Admin surface, and the answer is
+  // indistinguishable from an unknown account.
+  const member = await createUser();
+  const platAttempt = (email: string) =>
+    fetch(`${PLATFORM}/api/v1/platform/auth/sign-in/email`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: PLATFORM },
+      body: JSON.stringify({ email, password: PASSWORD }),
+    });
+  const memberRes = await platAttempt(member.email);
+  const unknownRes = await platAttempt('nobody-at-all@gym.test');
+  const memberBody = await memberRes.text();
+  const unknownBody = await unknownRes.text();
+  check(
+    'platform proxy: non-admin sign-in refused like an unknown account',
+    memberRes.status === 401 &&
+      unknownRes.status === 401 &&
+      memberBody === unknownBody &&
+      memberRes.headers.getSetCookie().length === 0,
+    `status ${memberRes.status}/${unknownRes.status}`,
+  );
+  await resetRateLimits();
 
   // 3. CSRF through the proxy.
   const csrf = await fetch(`${DASHBOARD}/api/v1/auth/sign-out`, {

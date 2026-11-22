@@ -1,0 +1,21 @@
+{
+  "name": "@gym/permissions",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Roles, permissions and the role-to-permission map (TD-009). Pure, no I/O.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@gym/config": "workspace:*",
+    "eslint": "9.39.5",
+    "typescript": "6.0.3",
+    "vitest": "5.1.0"
+  }
+}

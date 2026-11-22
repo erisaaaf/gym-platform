@@ -1,6 +1,7 @@
 import { createPrismaClient, type DatabaseClient } from '@gym/db';
 import { buildApp, type App } from '../../src/app';
 import { setupAuth } from '../../src/modules/auth';
+import type { MembershipResolver } from '../../src/modules/authz/authorization';
 import { createPasswordHasher, HashLimiter } from '../../src/modules/auth/password';
 
 export const API_URL = 'https://api.gym.test';
@@ -29,7 +30,10 @@ export const adminDb: DatabaseClient | undefined = migratorUrl
 
 export const hasher = createPasswordHasher(new HashLimiter(8, 256));
 
-export async function makeAuthApp(secret = SECRET): Promise<App> {
+export async function makeAuthApp(
+  secret = SECRET,
+  extra: { membershipResolver?: MembershipResolver } = {},
+): Promise<App> {
   const auth = setupAuth({
     db: db!,
     secret,
@@ -41,7 +45,7 @@ export async function makeAuthApp(secret = SECRET): Promise<App> {
   });
   return buildApp(
     { logger: false, corsOrigins: [DASHBOARD_ORIGIN, PLATFORM_ORIGIN], trustProxy: [PROXY_IP] },
-    { checkDatabase: async () => {}, auth },
+    { checkDatabase: async () => {}, auth, ...extra },
   );
 }
 

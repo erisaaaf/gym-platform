@@ -1,7 +1,10 @@
+import { randomUUID } from 'node:crypto';
 import type { DatabaseClient } from '@gym/db';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { AppError, UnauthorizedError, ValidationError } from '../../lib/errors';
+import { markGuard } from '../../lib/route-access';
+import { noMembershipResolver, type MembershipResolver } from '../authz/membership';
 import { AUTH_BASE_PATH, type Auth, type AuthSurface } from './auth';
 import { requiresTwoFactor } from './two-factor-policy';
 
@@ -68,7 +71,18 @@ export interface AuthRouteDeps {
   clientIpHeader: string;
   /** Public API origin, used to build the URL Better Auth sees. */
   baseURL: string;
+  /** Gym roles for the TD-029 two-factor rule. Defaults to "no memberships". */
+  membershipResolver?: MembershipResolver;
 }
+
+/**
+ * Platform sign-in for accounts that are not Super Admins is answered exactly like an
+ * unknown email (security review M5): the email is replaced with an address that can never
+ * exist, so Better Auth runs its normal unknown-user path (dummy password hash, same 401
+ * body, same rate limiting). `.invalid` is a reserved TLD (RFC 2606) and accounts are never
+ * created through public sign-up (TD-027).
+ */
+const nonexistentEmail = () => `no-account-${randomUUID()}@platform-signin.invalid`;
 
 function toHeaders(request: FastifyRequest, clientIpHeader: string): Headers {
   const headers = new Headers();
@@ -96,6 +110,7 @@ async function sendWebResponse(reply: FastifyReply, response: Response) {
 
 export function registerAuthRoutes(app: FastifyInstance, deps: AuthRouteDeps) {
   const { auths, db, clientIpHeader, baseURL } = deps;
+  const memberships = deps.membershipResolver ?? noMembershipResolver;
 
   async function loadSession(
     surface: AuthSurface,
@@ -115,9 +130,31 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRouteDeps) {
   }
 
   async function enforceTwoFactorPolicy(session: AuthenticatedSession) {
-    if (!session.twoFactorEnabled && (await requiresTwoFactor(db, session.userId))) {
+    if (!session.twoFactorEnabled && (await requiresTwoFactor(db, memberships, session.userId))) {
       throw new TwoFactorEnrolmentRequiredError();
     }
+  }
+
+  /** Guard: authenticated on this surface and TD-029 two-factor policy met. */
+  function requireSession(surface: AuthSurface) {
+    return markGuard('session', async (request: FastifyRequest) => {
+      const session = await loadSession(surface, request);
+      if (!session) throw new UnauthorizedError();
+      await enforceTwoFactorPolicy(session);
+      request.authSession = session;
+    });
+  }
+
+  /** M5: non-admins get the unknown-account path on the platform surface. */
+  async function platformSignInBody(body: unknown): Promise<unknown> {
+    if (!body || typeof body !== 'object') return body;
+    const email = (body as { email?: unknown }).email;
+    if (typeof email !== 'string') return body;
+    const admin = await db.user.findFirst({
+      where: { email: email.trim().toLowerCase(), platformAdmin: { isNot: null } },
+      select: { id: true },
+    });
+    return admin ? body : { ...body, email: nonexistentEmail() };
   }
 
   for (const surface of ['app', 'platform'] as const) {
@@ -127,16 +164,24 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRouteDeps) {
       app.route({
         method: route.method,
         url: base + route.path,
+        config: {
+          access: 'public',
+          reason: 'Better Auth endpoint: authenticates itself (allow-listed, TD-023)',
+        },
         handler: async (request, reply) => {
           if (!ENROLMENT_ALLOWED.has(route.path)) {
             const session = await loadSession(surface, request);
             if (session) await enforceTwoFactorPolicy(session);
           }
+          let body: unknown = request.body ?? {};
+          if (surface === 'platform' && route.path === '/sign-in/email') {
+            body = await platformSignInBody(body);
+          }
           const url = new URL(request.url, baseURL);
           const webRequest = new Request(url, {
             method: request.method,
             headers: toHeaders(request, clientIpHeader),
-            body: request.method === 'GET' ? undefined : JSON.stringify(request.body ?? {}),
+            body: request.method === 'GET' ? undefined : JSON.stringify(body),
           });
           return sendWebResponse(reply, await auths[surface].handler(webRequest));
         },
@@ -144,23 +189,20 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRouteDeps) {
     }
 
     // Everything else under the auth base path is not exposed.
-    app.all(`${base}/*`, async (request, reply) =>
-      reply.status(404).send({
-        error: { code: 'NOT_FOUND', message: 'Route not found', requestId: request.id },
-      }),
+    app.all(
+      `${base}/*`,
+      { config: { access: 'public', reason: 'Returns 404 for every non-allow-listed auth path' } },
+      async (request, reply) =>
+        reply.status(404).send({
+          error: { code: 'NOT_FOUND', message: 'Route not found', requestId: request.id },
+        }),
     );
 
-    const requireSession = async (request: FastifyRequest) => {
-      const session = await loadSession(surface, request);
-      if (!session) throw new UnauthorizedError();
-      await enforceTwoFactorPolicy(session);
-      request.authSession = session;
-      return session;
-    };
+    const guard = requireSession(surface);
 
     // Replacement for Better Auth's /revoke-session (TD-024): by session ID, own sessions only.
-    app.post(`${base}/sessions/revoke`, async (request) => {
-      const session = await requireSession(request);
+    app.post(`${base}/sessions/revoke`, { preHandler: guard }, async (request) => {
+      const session = request.authSession!;
       const body = z.object({ sessionId: z.uuid() }).safeParse(request.body);
       if (!body.success) throw new ValidationError('sessionId must be a UUID');
       // Ownership is part of the WHERE clause: another user's session ID matches nothing.
@@ -171,8 +213,8 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRouteDeps) {
     });
 
     // Replacement for /revoke-other-sessions: never revokes the current session.
-    app.post(`${base}/sessions/revoke-others`, async (request) => {
-      const session = await requireSession(request);
+    app.post(`${base}/sessions/revoke-others`, { preHandler: guard }, async (request) => {
+      const session = request.authSession!;
       const { count } = await db.session.deleteMany({
         where: { userId: session.userId, id: { not: session.sessionId } },
       });
@@ -181,12 +223,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRouteDeps) {
   }
 
   return {
-    /** Route guard for business endpoints (later phases): authenticated + 2FA policy met. */
-    requireSession: (surface: AuthSurface) => async (request: FastifyRequest) => {
-      const session = await loadSession(surface, request);
-      if (!session) throw new UnauthorizedError();
-      await enforceTwoFactorPolicy(session);
-      request.authSession = session;
-    },
+    /** Route guard for business endpoints: authenticated and TD-029 two-factor policy met. */
+    requireSession,
   };
 }

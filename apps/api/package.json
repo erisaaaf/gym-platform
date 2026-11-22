@@ -19,6 +19,7 @@
     "@fastify/cors": "11.4.1",
     "@fastify/helmet": "13.2.0",
     "@gym/db": "workspace:*",
+    "@gym/permissions": "workspace:*",
     "@gym/validation": "workspace:*",
     "@node-rs/argon2": "2.2.2",
     "@prisma/adapter-pg": "7.10.1",

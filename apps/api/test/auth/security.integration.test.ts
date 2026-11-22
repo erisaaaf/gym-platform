@@ -117,7 +117,8 @@ describe.skipIf(!hasTestDatabase)('authentication security', () => {
 
   describe('cookie isolation between web apps (TD-026)', () => {
     it('a dashboard session is not accepted by the Super Admin surface, and vice versa', async () => {
-      const user = await createUser();
+      // A Super Admin: only they can sign in on the platform surface (review fix M5).
+      const user = await createUser({ platformAdmin: true });
       const dash = await signIn(app, user.email, { surface: 'app' });
       const plat = await signIn(app, user.email, { surface: 'platform' });
       expect(plat.setCookie).toContain('__Secure-gym_platform.session_token=');
@@ -144,7 +145,7 @@ describe.skipIf(!hasTestDatabase)('authentication security', () => {
     });
 
     it('Super Admin sessions are short (12 h)', async () => {
-      const user = await createUser();
+      const user = await createUser({ platformAdmin: true });
       await signIn(app, user.email, { surface: 'platform' });
       const row = (await db!.session.findFirst({ where: { userId: user.id } }))!;
       const hours = (row.expiresAt.getTime() - Date.now()) / 3_600_000;

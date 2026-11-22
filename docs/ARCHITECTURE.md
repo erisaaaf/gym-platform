@@ -208,6 +208,28 @@ not `if role === 'RECEPTIONIST'`. Roles are a named bundle of permissions define
 | **Private fitness data** (photos, measurements, wellness) |   —   |       —        |     —     |  ◐ only if shared  |   ✔ self    |
 | Audit log                                                 |   ✔   |       ◐        |     —     |         —          |      —      |
 
+**Implementation (2026-11-22):** `packages/permissions` holds the catalog and role bundles;
+the API checks them with `requirePlatformPermission` / `requireGymPermission`. Entries marked
+◐ "configurable" or with an undefined scope are **denied** until decided (list in
+IMPLEMENTATION_STATUS.md). Scoped entries use separate permissions (`members.read.assigned`,
+`classes.manage.own`, `bookings.self`, `member_data.read.shared`); a scoped permission never
+implies the unscoped one. Role assignment is limited by `canAssignGymRole` (Owner → any gym
+role except Owner; Admin → Receptionist, Trainer, Member; nobody → Super Admin).
+
+**Enforcement rules (security review 2026-11-22):**
+
+- Every API route must run an auth/authz guard or be declared public with a stated reason;
+  otherwise the API refuses to start (`apps/api/src/lib/route-access.ts`).
+- Gym routes (`/v1/gyms/...` or any `:gymId` parameter) must use a gym-permission guard; a
+  session-only guard or a public declaration is refused at startup.
+- Scoped permissions (`.self`, `.assigned`, `.own`, `.shared`) cannot be used as a route guard
+  until the scoped data-access layer exists, so a narrow permission can never authorize an
+  unfiltered query.
+- TD-029 two-factor is enforced on the server for Super Admins and for gym Owners, Admins and
+  any account with payment permissions, account-wide and again per gym.
+- Only Super Admins can sign in on the Super Admin surface; other accounts get the same answer
+  as an unknown account.
+
 **Private fitness data is not readable by Owners or Admins by default.** Access comes only
 from an explicit share grant created by the member (TD-008). This follows Rule 6.
 
