@@ -59,7 +59,15 @@ For each endpoint, as a user who is staff in **gym A only**:
 | T7  | Direct DB query via `app_runtime` role with `current_gym_id` = A selecting gym-B rows            | 0 rows (RLS test)                           |
 | T8  | Direct DB query with no `current_gym_id` set                                                     | 0 rows / error                              |
 
-**Privacy tests (Personal data):**
+**Status (2026-11-23):** T1, T2, T4, T5, T6, T7, T8 and T3 (database level) are implemented for
+the membership endpoints and tenancy tables (`apps/api/test/tenancy/`, `packages/db/test/`).
+T3 at API level needs the first write endpoint (role assignment, after M2/M3 and the audit log).
+The suite uses the test-only fixture role `gym_test_fixtures` (test database only) to create
+data; every assertion reads through the runtime role or the API.
+
+**Privacy tests (Personal data):** moved to the **Phase 10 completion gate** (approved
+2026-11-22): they need the personal-data and share-grant tables, which do not exist before
+Phase 10.
 
 | #   | Attempt                                                                        | Expected         |
 | --- | ------------------------------------------------------------------------------ | ---------------- |

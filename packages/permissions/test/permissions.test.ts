@@ -58,6 +58,7 @@ describe('catalog integrity', () => {
         'gym.branding.manage',
         'gym.billing.manage',
         'staff.manage',
+        'memberships.read',
         'members.read',
         'members.create',
         'members.update',
@@ -81,6 +82,7 @@ describe('catalog integrity', () => {
         'gym.settings.manage',
         'gym.branding.manage',
         'staff.manage',
+        'memberships.read',
         'members.read',
         'members.create',
         'members.update',
@@ -368,6 +370,16 @@ describe('two-factor rule for gym roles (TD-029)', () => {
 
   it('ignores unknown role strings', () => {
     expect(gymRolesRequireTwoFactor(['owner', 'ROOT'])).toBe(false);
+  });
+});
+
+describe('memberships.read (approved 2026-11-22)', () => {
+  it('is held by Owner and Admin only, and is a broad (unscoped) permission', () => {
+    const holders = GYM_ROLES.filter((role) =>
+      GYM_ROLE_PERMISSIONS[role].includes('memberships.read'),
+    );
+    expect(holders).toEqual(['OWNER', 'ADMIN']);
+    expect(isScopedPermission('memberships.read')).toBe(false);
   });
 });
 

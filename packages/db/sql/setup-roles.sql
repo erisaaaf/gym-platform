@@ -9,6 +9,9 @@
 --   gym_migrator  owns the schema and runs migrations. Never used by the running API.
 --   gym_app       used by the API at runtime. Not a superuser, cannot bypass RLS,
 --                 cannot create or alter tables. Gets read/write on tables only.
+--   gym_auth_reader  NOLOGIN owner of the SECURITY DEFINER membership lookup functions
+--                 (Phase 2 tenancy). Reads only the tenancy tables, via its own policies.
+--                 Never granted to gym_app.
 
 \set ON_ERROR_STOP on
 
@@ -17,6 +20,14 @@ WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'gym_migrator') \gexec
 
 SELECT format('CREATE ROLE gym_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD %L', :'app_password')
 WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'gym_app') \gexec
+
+-- Function-owner role for the membership lookup functions. Cannot log in.
+SELECT 'CREATE ROLE gym_auth_reader NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS NOINHERIT NOREPLICATION'
+WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'gym_auth_reader') \gexec
+ALTER ROLE gym_auth_reader NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS NOINHERIT NOREPLICATION;
+-- The migrator must be able to SET ROLE to it to make it a function owner (PostgreSQL rule),
+-- but does not inherit its privileges.
+GRANT gym_auth_reader TO gym_migrator WITH INHERIT FALSE, SET TRUE;
 
 -- Enforce the security-relevant attributes even if the roles already existed.
 ALTER ROLE gym_app NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
@@ -35,6 +46,7 @@ GRANT CONNECT ON DATABASE :"db_name" TO gym_app;
 ALTER SCHEMA public OWNER TO gym_migrator;
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 GRANT USAGE ON SCHEMA public TO gym_app;
+GRANT USAGE ON SCHEMA public TO gym_auth_reader;
 
 -- Every table/sequence the migrator creates in the future is usable (not alterable) by gym_app.
 ALTER DEFAULT PRIVILEGES FOR ROLE gym_migrator IN SCHEMA public

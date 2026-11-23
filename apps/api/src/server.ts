@@ -2,6 +2,7 @@ import { assertRestrictedRuntimeRole, checkDatabaseConnection, createPrismaClien
 import { buildApp } from './app';
 import { loadEnv } from './config/env';
 import { setupAuth } from './modules/auth';
+import { createDbMembershipResolver } from './modules/authz/membership.db';
 
 async function main() {
   const env = loadEnv();
@@ -31,7 +32,12 @@ async function main() {
 
   const app = await buildApp(
     { logger, corsOrigins: env.CORS_ORIGINS, trustProxy: env.TRUSTED_PROXIES },
-    { checkDatabase: () => checkDatabaseConnection(db), auth },
+    {
+      checkDatabase: () => checkDatabaseConnection(db),
+      auth,
+      // Gym roles come only from the database (active membership in an active gym).
+      membershipResolver: createDbMembershipResolver(db),
+    },
   );
 
   const shutdown = async (signal: string) => {

@@ -1,6 +1,6 @@
 # Project Roadmap
 
-> Last updated: 2026-11-16 · Current phase: **Phase 2: In Progress**
+> Last updated: 2026-11-23 · Current phase: **Phase 2: In Progress**
 
 Status values: `Not Started` · `In Progress` · `Blocked` · `Completed`.
 A phase is `Completed` only when **every** completion criterion has been verified
@@ -114,8 +114,9 @@ and `ui-*` are intentionally created in the phases that first need them.
 `GymMembership` (user ↔ gym) with gym-specific roles; platform role (Super Admin) kept
 separate from gym roles; permission constants and server-side enforcement; tenant context
 resolution and validation on every request; tenant-scoped database access layer; PostgreSQL
-Row-Level Security as a second defense layer; audit log; rate limiting; password reset;
-email verification.
+Row-Level Security as a second defense layer; audit log; rate limiting.
+(Password reset and email verification moved to Phase 3, approved 2026-11-22: they need an
+email provider and fit the invitation flow. Privacy tests P1–P6 moved to the Phase 10 gate.)
 
 **Depends on:** Phase 1.
 

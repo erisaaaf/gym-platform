@@ -27,6 +27,15 @@ export const db: DatabaseClient | undefined = appUrl
 export const adminDb: DatabaseClient | undefined = migratorUrl
   ? createPrismaClient({ connectionString: migratorUrl })
   : undefined;
+/**
+ * TEST-ONLY fixture role (gym_test_fixtures): writes tenancy fixtures (gyms, memberships, roles)
+ * through test-only policies that exist only in gym_platform_test. Never used for assertions:
+ * those always go through the runtime role or the API.
+ */
+const fixturesUrl = process.env.TEST_FIXTURES_DATABASE_URL;
+export const fixturesDb: DatabaseClient | undefined = fixturesUrl
+  ? createPrismaClient({ connectionString: fixturesUrl })
+  : undefined;
 
 export const hasher = createPasswordHasher(new HashLimiter(8, 256));
 
@@ -51,7 +60,9 @@ export async function makeAuthApp(
 
 export async function resetAuthTables() {
   await adminDb!.$executeRawUnsafe(
-    'TRUNCATE platform_admins, two_factors, sessions, accounts, verifications, rate_limits, users CASCADE',
+    // TRUNCATE is not subject to RLS: the owner (migrator) can clear the tenancy tables
+    // although FORCE RLS stops it from reading their rows.
+    'TRUNCATE gym_membership_roles, gym_memberships, gyms, platform_admins, two_factors, sessions, accounts, verifications, rate_limits, users CASCADE',
   );
 }
 
@@ -152,4 +163,25 @@ export async function post(
     payload,
     remoteAddress: freshIp(),
   });
+}
+
+/**
+ * Test shortcut: marks the user as 2FA-enrolled and creates a session row without driving the
+ * TOTP flow (covered by the auth suite). The row holds the hash; the returned value is signed
+ * with the server secret, exactly like a real sign-in.
+ */
+export async function enrolledSession(userId: string) {
+  const { createHmac, randomBytes } = await import('node:crypto');
+  const { hashSessionToken } = await import('../../src/modules/auth/hashed-session-adapter');
+  await db!.user.update({ where: { id: userId }, data: { twoFactorEnabled: true } });
+  const raw = randomBytes(24).toString('base64url').slice(0, 32);
+  await db!.session.create({
+    data: {
+      id: crypto.randomUUID(),
+      userId,
+      token: hashSessionToken(raw),
+      expiresAt: new Date(Date.now() + 3_600_000),
+    },
+  });
+  return `${raw}.${createHmac('sha256', SECRET).update(raw).digest('base64')}`;
 }

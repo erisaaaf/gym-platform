@@ -216,6 +216,9 @@ IMPLEMENTATION_STATUS.md). Scoped entries use separate permissions (`members.rea
 implies the unscoped one. Role assignment is limited by `canAssignGymRole` (Owner → any gym
 role except Owner; Admin → Receptionist, Trainer, Member; nobody → Super Admin).
 
+`memberships.read` (approved 2026-11-22) lets **Owner and Admin** list a gym's memberships
+(read-only; Receptionist excluded until decided).
+
 **Enforcement rules (security review 2026-11-22):**
 
 - Every API route must run an auth/authz guard or be declared public with a stated reason;

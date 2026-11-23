@@ -27,6 +27,7 @@ export const GYM_ROLE_PERMISSIONS: Readonly<Record<GymRole, readonly GymPermissi
       'gym.branding.manage',
       'gym.billing.manage',
       'staff.manage',
+      'memberships.read', // approved 2026-11-22 (read-only membership listing)
       'members.read',
       'members.create',
       'members.update',
@@ -51,6 +52,7 @@ export const GYM_ROLE_PERMISSIONS: Readonly<Record<GymRole, readonly GymPermissi
       // Staff management "✔ (not owners)": the owner restriction is enforced by
       // ROLE_ASSIGNMENT_RULES below.
       'staff.manage',
+      'memberships.read', // approved 2026-11-22; Receptionist intentionally excluded
       'members.read',
       'members.create',
       'members.update',

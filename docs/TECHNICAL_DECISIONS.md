@@ -83,6 +83,17 @@ Status values:
   - This is compatible with PgBouncer / managed poolers in **transaction mode**. Session-level `SET` (without `LOCAL`) and session-mode assumptions are forbidden.
   - The API connects as a non-owner role without `BYPASSRLS` (`gym_app`). Tables are owned by a separate migration role (`gym_migrator`); table owners bypass RLS unless `FORCE ROW LEVEL SECURITY` is set, so RLS tables also use `FORCE`.
   - Phase 1 creates the two roles locally and verifies `gym_app` cannot run DDL. Phase 2 adds the policies and the isolation suite, including a test that runs through the pooler configuration used in production.
+- **Implementation note (2026-11-23, Phase 2 Step 1):** gyms, memberships and roles have FORCE
+  RLS keyed on the transaction-local `app.current_gym_id` (set only by `withTenantContext`).
+  **Limitation, approved:** PostgreSQL custom settings can be set by any role, so `gym_app` can
+  forge the tenant context. RLS therefore protects against application queries that forget the
+  gym filter; it does **not** protect against arbitrary SQL run as `gym_app` or compromised
+  application code. The application authenticates the user and validates the membership before
+  setting the context. Membership lookups before a context exists use `SECURITY DEFINER`
+  functions owned by the NOLOGIN role `gym_auth_reader` (resolver option A); they trust the user
+  ID passed by the API and return role names only. **Mandatory pre-production security review
+  item:** a database-enforced identity bound to the session (option C) must be evaluated before
+  production launch.
 
 ### TD-007: Authentication: self-hosted sessions (Better Auth library or equivalent) · **Approved 2026-11-05** (Phase 2)
 

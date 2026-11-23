@@ -37,6 +37,7 @@ export const GYM_PERMISSIONS = [
   'gym.branding.manage',
   'gym.billing.manage',
   'staff.manage',
+  'memberships.read',
   'members.read',
   'members.create',
   'members.update',

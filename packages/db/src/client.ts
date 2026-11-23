@@ -42,6 +42,17 @@ export class UnsafeDatabaseRoleError extends Error {
 }
 
 /**
+ * Roles that must never run the API, whatever their attributes: the migrator, the lookup
+ * function owner, the test-only fixture role (test database only) and the superuser.
+ */
+const NON_RUNTIME_ROLES = new Set([
+  'gym_migrator',
+  'gym_auth_reader',
+  'gym_test_fixtures',
+  'postgres',
+]);
+
+/**
  * Guards tenant isolation (TD-006): a superuser, a BYPASSRLS role or the schema owner would
  * silently ignore Row-Level Security. The API calls this at startup and refuses to run if the
  * connection role has any of those powers.
@@ -61,6 +72,7 @@ export async function assertRestrictedRuntimeRole(db: DatabaseClient): Promise<v
   if (!row) throw new UnsafeDatabaseRoleError('unknown', ['role not found']);
 
   const reasons: string[] = [];
+  if (NON_RUNTIME_ROLES.has(row.role)) reasons.push('is not the runtime role');
   if (row.is_superuser) reasons.push('is a superuser');
   if (row.bypass_rls) reasons.push('can bypass row-level security');
   if (row.can_create) reasons.push('can create objects in the public schema');

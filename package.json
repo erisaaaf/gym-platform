@@ -24,7 +24,8 @@
     "db:generate": "pnpm --filter @gym/db generate",
     "db:migrate": "pnpm --filter @gym/db migrate:dev",
     "db:deploy": "pnpm --filter @gym/db migrate:deploy",
-    "db:studio": "pnpm --filter @gym/db studio"
+    "db:studio": "pnpm --filter @gym/db studio",
+    "db:setup-test": "node scripts/setup-test-db.mjs"
   },
   "devDependencies": {
     "prettier": "3.9.10",

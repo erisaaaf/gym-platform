@@ -1,6 +1,6 @@
 // Gym Platform database schema.
 //
-// Phase 2: identity and authentication. Tenancy follows in its own migration.
+// Phase 2: identity and authentication, then tenancy (gyms, memberships, roles).
 // Models are added phase by phase through versioned migrations.
 // See docs/DATABASE_SCHEMA.md for the planned design and ownership rules.
 
@@ -35,6 +35,7 @@ model User {
   accounts      Account[]
   twoFactors    TwoFactor[]
   platformAdmin PlatformAdmin?
+  memberships   GymMembership[]
 
   @@map("users")
 }
@@ -128,4 +129,95 @@ model RateLimit {
   lastRequest BigInt @map("last_request")
 
   @@map("rate_limits")
+}
+
+// ---------------------------------------------------------------------------------------------
+// Phase 2 Step 1: tenancy (TD-005, TD-006, TD-019). Tenant tables have FORCE ROW LEVEL
+// SECURITY; policies, grants and the membership lookup functions are hand-written SQL in the
+// tenancy_core migration. The runtime role (gym_app) can only READ these tables, and only
+// for the gym set in the transaction-local setting app.current_gym_id.
+// ---------------------------------------------------------------------------------------------
+
+enum GymStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  ARCHIVED
+
+  @@map("gym_status")
+}
+
+enum MembershipStatus {
+  INVITED
+  ACTIVE
+  DISABLED
+
+  @@map("membership_status")
+}
+
+/// Must stay identical to GYM_ROLES in @gym/permissions (tested).
+enum GymRole {
+  OWNER
+  ADMIN
+  RECEPTIONIST
+  TRAINER
+  MEMBER
+
+  @@map("gym_role")
+}
+
+/// The tenant. Only status ACTIVE grants anyone permissions.
+model Gym {
+  id            String    @id @db.Uuid
+  slug          String    @unique
+  name          String
+  status        GymStatus @default(PENDING)
+  /// IANA time zone (validated in @gym/validation; coarse format CHECK in the database).
+  timezone      String
+  /// ISO 4217, from SUPPORTED_CURRENCIES (CHECK in the database).
+  currency      String    @db.Char(3)
+  /// From SUPPORTED_LOCALES (CHECK in the database).
+  defaultLocale String    @map("default_locale")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  memberships GymMembership[]
+
+  @@map("gyms")
+}
+
+/// Links a global user to a gym. Only status ACTIVE (in an ACTIVE gym) grants roles.
+model GymMembership {
+  id        String           @id @db.Uuid
+  gymId     String           @map("gym_id") @db.Uuid
+  userId    String           @map("user_id") @db.Uuid
+  status    MembershipStatus @default(INVITED)
+  joinedAt  DateTime?        @map("joined_at") @db.Timestamptz(3)
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  gym   Gym                 @relation(fields: [gymId], references: [id], onDelete: Restrict)
+  user  User                @relation(fields: [userId], references: [id], onDelete: Restrict)
+  roles GymMembershipRole[]
+
+  @@unique([gymId, userId])
+  /// Target of composite foreign keys from gym-owned child tables.
+  @@unique([gymId, id])
+  @@index([userId])
+  @@map("gym_memberships")
+}
+
+/// A role held by a membership. The composite FK (gym_id, membership_id) makes a role row
+/// pointing at another gym's membership impossible.
+model GymMembershipRole {
+  gymId        String   @map("gym_id") @db.Uuid
+  membershipId String   @map("membership_id") @db.Uuid
+  role         GymRole
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  membership GymMembership @relation(fields: [gymId, membershipId], references: [gymId, id], onDelete: Cascade)
+
+  @@id([membershipId, role])
+  @@index([gymId])
+  @@map("gym_membership_roles")
 }

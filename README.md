@@ -57,6 +57,20 @@ pnpm --filter @gym/member dev
 Set `EXPO_PUBLIC_API_URL` in `apps/member/.env` to an address the phone can reach.
 `localhost` means the phone itself, so use `10.0.2.2` on the Android emulator or your computer's LAN IP on a real device.
 
+### Test database fixture role (once, and after every migration)
+
+The tenancy tests write fixtures through a **test-only** role that exists only for
+`gym_platform_test`. After applying migrations to the test database, run:
+
+```bash
+pnpm db:setup-test   # creates/refreshes gym_test_fixtures; writes its generated password
+                     # and ADMIN_DATABASE_URL only to git-ignored .env files
+```
+
+If your database volume predates Phase 2 Step 1, also rerun the role setup once (it is safe
+to rerun): `docker exec gym-platform-postgres psql -U postgres -d postgres -v migrator_password=migrator_local_only -v app_password=app_local_only -v db_name=gym_platform_test -f /gym-sql/setup-roles.sql`
+(and the same with `db_name=gym_platform`).
+
 ## Everyday commands
 
 | Command               | Does                                                           |
@@ -71,10 +85,12 @@ Set `EXPO_PUBLIC_API_URL` in `apps/member/.env` to an address the phone can reac
 
 ## Database roles (security foundation)
 
-| Role           | Used by                 | Can                                                                  |
-| -------------- | ----------------------- | -------------------------------------------------------------------- |
-| `gym_migrator` | Prisma CLI (migrations) | Own and change the schema                                            |
-| `gym_app`      | The running API         | Read/write table rows only. No DDL, cannot bypass Row-Level Security |
+| Role                | Used by                                  | Can                                                                       |
+| ------------------- | ---------------------------------------- | ------------------------------------------------------------------------- |
+| `gym_migrator`      | Prisma CLI (migrations)                  | Own and change the schema                                                 |
+| `gym_app`           | The running API                          | Read/write table rows only. No DDL, cannot bypass Row-Level Security      |
+| `gym_auth_reader`   | Membership lookup functions (owner)      | Cannot log in. Reads only the tenancy tables, inside the lookup functions |
+| `gym_test_fixtures` | Tenancy tests (`gym_platform_test` only) | Writes test fixtures on three allow-listed tables. Never used by the API  |
 
 The API **refuses to start** if its connection role can create tables or bypass RLS.
 The same `packages/db/sql/setup-roles.sql` script is used locally, in CI and for production provisioning.

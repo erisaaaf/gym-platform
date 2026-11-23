@@ -83,6 +83,18 @@ jobs:
       - name: Apply migrations
         run: pnpm db:deploy
 
+      # TEST ONLY (approved Phase 2 Step 1 design): fixture role for the tenancy tests. The
+      # script aborts unless the target is exactly gym_platform_test. The password is
+      # generated per run and masked. Its connection URL is a STEP OUTPUT, passed only to the
+      # Test step below (not exported to the job environment).
+      - name: Create test-only fixture role
+        id: fixtures
+        run: |
+          FIXTURES_PW="$(openssl rand -hex 32)"
+          echo "::add-mask::$FIXTURES_PW"
+          psql -h localhost -U postgres -d gym_platform_test -q             -v fixtures_password="$FIXTURES_PW"             -f packages/db/sql/test-fixtures-role.sql
+          echo "url=postgresql://gym_test_fixtures:$FIXTURES_PW@localhost:5432/gym_platform_test" >> "$GITHUB_OUTPUT"
+
       - name: Lint
         run: pnpm lint
 
@@ -91,6 +103,11 @@ jobs:
 
       - name: Test
         run: pnpm test
+        env:
+          # Test step only: the test-only fixture role (from the setup step's output) and the
+          # superuser used for read-only catalog inspection by the isolation tests.
+          TEST_FIXTURES_DATABASE_URL: ${{ steps.fixtures.outputs.url }}
+          ADMIN_DATABASE_URL: postgresql://postgres:postgres_ci_only@localhost:5432/gym_platform_test
 
       - name: Build
         run: pnpm build

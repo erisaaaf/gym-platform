@@ -10,6 +10,7 @@ import {
   type MembershipResolver,
 } from './modules/authz/authorization';
 import { authzRoutes } from './modules/authz/authz.routes';
+import { membershipRoutes } from './modules/gyms/memberships.routes';
 import { healthRoutes, type HealthDependencies } from './modules/health/health.routes';
 import { registerErrorHandling } from './plugins/error-handler';
 
@@ -92,6 +93,7 @@ export async function buildApp(options: AppOptions, deps: AppDependencies) {
     });
     app.decorate('authorization', authorization);
     authzRoutes(app, guards.requireSession, deps.auth.db);
+    membershipRoutes(app, authorization, deps.auth.db);
   }
 
   return app;
