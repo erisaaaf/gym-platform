@@ -34,11 +34,11 @@ beforeAll(async () => {
   ]);
 });
 afterAll(async () => {
-  await resetTenancy(migrator);
+  await resetTenancy(migrator, fixtures);
   await singleConnection?.$disconnect();
   await Promise.all([migrator?.end(), fixtures?.end()]);
 });
-beforeEach(async () => resetTenancy(migrator));
+beforeEach(async () => resetTenancy(migrator, fixtures));
 
 const backendPid = async (db: { $queryRaw: DatabaseClient['$queryRaw'] }) =>
   (await db.$queryRaw<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`)[0]!.pid;

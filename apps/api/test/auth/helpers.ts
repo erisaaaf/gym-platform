@@ -59,10 +59,17 @@ export async function makeAuthApp(
 }
 
 export async function resetAuthTables() {
+  // audit_log is append-only (unconditional triggers, no test exception) and references gyms, so
+  // gyms can no longer be TRUNCATEd (TRUNCATE ... CASCADE would reach audit_log). Tenancy rows are
+  // removed with DELETE through the test-only fixture role; audit rows are never deleted. Tests
+  // identify their own audit events by request ID / fresh test users.
+  if (fixturesDb) {
+    await fixturesDb.$executeRawUnsafe('DELETE FROM gym_membership_roles');
+    await fixturesDb.$executeRawUnsafe('DELETE FROM gym_memberships');
+    await fixturesDb.$executeRawUnsafe('DELETE FROM gyms');
+  }
   await adminDb!.$executeRawUnsafe(
-    // TRUNCATE is not subject to RLS: the owner (migrator) can clear the tenancy tables
-    // although FORCE RLS stops it from reading their rows.
-    'TRUNCATE gym_membership_roles, gym_memberships, gyms, platform_admins, two_factors, sessions, accounts, verifications, rate_limits, users CASCADE',
+    'TRUNCATE platform_admins, two_factors, sessions, accounts, verifications, rate_limits, users CASCADE',
   );
 }
 

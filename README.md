@@ -63,8 +63,10 @@ The tenancy tests write fixtures through a **test-only** role that exists only f
 `gym_platform_test`. After applying migrations to the test database, run:
 
 ```bash
-pnpm db:setup-test   # creates/refreshes gym_test_fixtures; writes its generated password
-                     # and ADMIN_DATABASE_URL only to git-ignored .env files
+pnpm db:setup-test   # creates/refreshes gym_test_fixtures; writes its generated password and
+                     # ADMIN_DATABASE_URL only to git-ignored test env files (packages/db/.env,
+                     # apps/api/.env.test). The API runtime file apps/api/.env never gets the
+                     # admin URL.
 ```
 
 If your database volume predates Phase 2 Step 1, also rerun the role setup once (it is safe
@@ -90,10 +92,15 @@ to rerun): `docker exec gym-platform-postgres psql -U postgres -d postgres -v mi
 | `gym_migrator`      | Prisma CLI (migrations)                  | Own and change the schema                                                 |
 | `gym_app`           | The running API                          | Read/write table rows only. No DDL, cannot bypass Row-Level Security      |
 | `gym_auth_reader`   | Membership lookup functions (owner)      | Cannot log in. Reads only the tenancy tables, inside the lookup functions |
+| `gym_audit_writer`  | Audit writer function (owner)            | Cannot log in. INSERT-only on `audit_log`, cannot read it                 |
 | `gym_test_fixtures` | Tenancy tests (`gym_platform_test` only) | Writes test fixtures on three allow-listed tables. Never used by the API  |
 
 The API **refuses to start** if its connection role can create tables or bypass RLS.
 The same `packages/db/sql/setup-roles.sql` script is used locally, in CI and for production provisioning.
+
+**Before applying new migrations, rerun `setup-roles.sql` in each target database environment**
+(local dev, test, staging, production). It is safe to rerun. The audit-log migration requires the
+`gym_audit_writer` role and stops with a clear error, changing nothing, if the role is missing.
 
 ## Environment variables
 

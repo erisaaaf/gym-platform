@@ -182,6 +182,7 @@ model Gym {
   updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   memberships GymMembership[]
+  auditEvents AuditLog[]
 
   @@map("gyms")
 }
@@ -220,4 +221,71 @@ model GymMembershipRole {
   @@id([membershipId, role])
   @@index([gymId])
   @@map("gym_membership_roles")
+}
+
+// ---------------------------------------------------------------------------------------------
+// Phase 2 Step 2: audit log (docs/AUDIT_LOG_DESIGN.md). Append-only: rows are written ONLY by
+// the SECURITY DEFINER function audit_record (owned by gym_audit_writer); UPDATE, DELETE and
+// TRUNCATE are blocked by unconditional triggers. Hand-written SQL in the audit_log migration.
+// ---------------------------------------------------------------------------------------------
+
+enum AuditScope {
+  GYM
+  PLATFORM
+  ACCOUNT
+
+  @@map("audit_scope")
+}
+
+/// SYSTEM is reserved; a CHECK constraint allows USER actors only.
+enum AuditActorType {
+  USER
+  SYSTEM
+
+  @@map("audit_actor_type")
+}
+
+/// Only SESSION_REVOKED and OTHER_SESSIONS_REVOKED are writable (Step 2); the rest is reserved.
+enum AuditAction {
+  SESSION_REVOKED
+  OTHER_SESSIONS_REVOKED
+  GYM_CREATED
+  GYM_STATUS_CHANGED
+  MEMBERSHIP_INVITED
+  MEMBERSHIP_ACTIVATED
+  MEMBERSHIP_DISABLED
+  ROLE_GRANTED
+  ROLE_REVOKED
+  OWNER_CHANGED
+  SENSITIVE_ACTION_DENIED
+  SUPPORT_ACCESS_STARTED
+  SUPPORT_ACCESS_ENDED
+  AUDIT_RETENTION_PURGED
+
+  @@map("audit_action")
+}
+
+model AuditLog {
+  id                String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  occurredAt        DateTime       @default(now()) @map("occurred_at") @db.Timestamptz(3)
+  scope             AuditScope
+  gymId             String?        @map("gym_id") @db.Uuid
+  actorType         AuditActorType @map("actor_type")
+  /// Pseudonymous reference to a user (personal data, not anonymous). Deliberately no FK.
+  actorUserId       String?        @map("actor_user_id") @db.Uuid
+  actorMembershipId String?        @map("actor_membership_id") @db.Uuid
+  action            AuditAction
+  targetType        String         @map("target_type")
+  targetId          String?        @map("target_id") @db.Uuid
+  requestId         String?        @map("request_id") @db.Uuid
+  metadata          Json           @default("{}")
+
+  gym Gym? @relation(fields: [gymId], references: [id], onDelete: Restrict)
+
+  @@index([gymId, occurredAt(sort: Desc)])
+  @@index([actorUserId, occurredAt(sort: Desc)])
+  @@index([targetType, targetId])
+  @@index([scope, occurredAt(sort: Desc)])
+  @@index([requestId])
+  @@map("audit_log")
 }

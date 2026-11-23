@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import type { DatabaseClient } from '@gym/db';
+import { withActorContext, type DatabaseClient } from '@gym/db';
+import { parseAuditMetadata } from '@gym/validation';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { AppError, UnauthorizedError, ValidationError } from '../../lib/errors';
@@ -201,22 +202,55 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRouteDeps) {
     const guard = requireSession(surface);
 
     // Replacement for Better Auth's /revoke-session (TD-024): by session ID, own sessions only.
+    //
+    // Audit (Phase 2 Step 2): one interactive transaction, one connection. The row is locked,
+    // the audit event is written (the database re-checks that the session belongs to the actor),
+    // then the row is deleted. Any failure rolls back both. Unknown/foreign IDs: no event and the
+    // same response as before.
     app.post(`${base}/sessions/revoke`, { preHandler: guard }, async (request) => {
       const session = request.authSession!;
       const body = z.object({ sessionId: z.uuid() }).safeParse(request.body);
       if (!body.success) throw new ValidationError('sessionId must be a UUID');
-      // Ownership is part of the WHERE clause: another user's session ID matches nothing.
-      const { count } = await db.session.deleteMany({
-        where: { id: body.data.sessionId, userId: session.userId },
+      const sessionId = body.data.sessionId.toLowerCase();
+      const revoked = await withActorContext(db, { actorUserId: session.userId }, async (tx) => {
+        // Ownership is part of the WHERE clause: another user's session ID matches nothing.
+        const owned = await tx.$queryRaw<{ id: string }[]>`
+          SELECT id FROM public.sessions
+          WHERE id = ${sessionId}::uuid AND user_id = ${session.userId}::uuid
+          FOR UPDATE`;
+        if (owned.length === 0) return false;
+        const metadata = parseAuditMetadata('SESSION_REVOKED', {
+          current: sessionId === session.sessionId.toLowerCase(),
+        });
+        await tx.$queryRaw`
+          SELECT public.audit_record('ACCOUNT'::public.audit_scope,
+            'SESSION_REVOKED'::public.audit_action, 'session', ${sessionId}::uuid,
+            ${request.id}::uuid, ${JSON.stringify(metadata)}::jsonb)`;
+        const { count } = await tx.session.deleteMany({
+          where: { id: sessionId, userId: session.userId },
+        });
+        if (count !== 1) throw new Error('session revocation: locked row was not deleted');
+        return true;
       });
-      return { revoked: count === 1 };
+      return { revoked };
     });
 
     // Replacement for /revoke-other-sessions: never revokes the current session.
+    // Audit: the deletion and the OTHER_SESSIONS_REVOKED event (also for count 0) share one
+    // interactive transaction. `count` is the number of rows THIS operation deleted; the database
+    // checks it is a non-negative integer and that the kept session belongs to the actor.
     app.post(`${base}/sessions/revoke-others`, { preHandler: guard }, async (request) => {
       const session = request.authSession!;
-      const { count } = await db.session.deleteMany({
-        where: { userId: session.userId, id: { not: session.sessionId } },
+      const count = await withActorContext(db, { actorUserId: session.userId }, async (tx) => {
+        const deleted = await tx.session.deleteMany({
+          where: { userId: session.userId, id: { not: session.sessionId } },
+        });
+        const metadata = parseAuditMetadata('OTHER_SESSIONS_REVOKED', { count: deleted.count });
+        await tx.$queryRaw`
+          SELECT public.audit_record('ACCOUNT'::public.audit_scope,
+            'OTHER_SESSIONS_REVOKED'::public.audit_action, 'session', ${session.sessionId}::uuid,
+            ${request.id}::uuid, ${JSON.stringify(metadata)}::jsonb)`;
+        return deleted.count;
       });
       return { revoked: count };
     });

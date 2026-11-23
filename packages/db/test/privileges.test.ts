@@ -148,7 +148,8 @@ describe('functions', () => {
       [ALL_FUNCTIONS],
     );
     expect(rows).toEqual([
-      { proname: 'app_current_gym_id', grantees: ['gym_app', 'gym_migrator'] },
+      // gym_audit_writer: audit_record checks that no gym context is set (Phase 2 Step 2).
+      { proname: 'app_current_gym_id', grantees: ['gym_app', 'gym_audit_writer', 'gym_migrator'] },
       { proname: 'auth_active_gym_roles', grantees: ['gym_app', 'gym_auth_reader'] },
       { proname: 'auth_active_roles_any_gym', grantees: ['gym_app', 'gym_auth_reader'] },
     ]);

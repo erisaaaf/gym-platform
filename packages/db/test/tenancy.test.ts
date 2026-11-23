@@ -29,10 +29,10 @@ beforeAll(async () => {
   ]);
 });
 afterAll(async () => {
-  await resetTenancy(migrator);
+  await resetTenancy(migrator, fixtures);
   await Promise.all([app?.end(), migrator?.end(), fixtures?.end()]);
 });
-beforeEach(async () => resetTenancy(migrator));
+beforeEach(async () => resetTenancy(migrator, fixtures));
 
 const TABLES = ['gyms', 'gym_memberships', 'gym_membership_roles'] as const;
 const gymColumn = (table: string) => (table === 'gyms' ? 'id' : 'gym_id');

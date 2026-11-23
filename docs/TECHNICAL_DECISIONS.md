@@ -94,6 +94,9 @@ Status values:
   ID passed by the API and return role names only. **Mandatory pre-production security review
   item:** a database-enforced identity bound to the session (option C) must be evaluated before
   production launch.
+- **Audit log (2026-11-23, Phase 2 Step 2):** implemented per `docs/AUDIT_LOG_DESIGN.md`. The actor
+  setting `app.current_actor_id` has the same limitation as the gym setting: the database verifies
+  that the claimed actor owns the target session, not that the request came from that actor.
 
 ### TD-007: Authentication: self-hosted sessions (Better Auth library or equivalent) · **Approved 2026-11-05** (Phase 2)
 

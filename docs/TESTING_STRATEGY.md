@@ -65,6 +65,11 @@ T3 at API level needs the first write endpoint (role assignment, after M2/M3 and
 The suite uses the test-only fixture role `gym_test_fixtures` (test database only) to create
 data; every assertion reads through the runtime role or the API.
 
+**Audit log (Phase 2 Step 2):** append-only, scope isolation, writer privileges, ownership
+validation, strict metadata and atomicity are tested in `packages/db/test/audit-log.test.ts` and
+`apps/api/test/audit/`. Audit rows are never deleted by test cleanup; tests select their own events
+by request ID or fresh users.
+
 **Privacy tests (Personal data):** moved to the **Phase 10 completion gate** (approved
 2026-11-22): they need the personal-data and share-grant tables, which do not exist before
 Phase 10.

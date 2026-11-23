@@ -12,6 +12,8 @@
 --   gym_auth_reader  NOLOGIN owner of the SECURITY DEFINER membership lookup functions
 --                 (Phase 2 tenancy). Reads only the tenancy tables, via its own policies.
 --                 Never granted to gym_app.
+--   gym_audit_writer NOLOGIN owner of the audit_record function (Phase 2 Step 2). INSERT-only
+--                 on audit_log, cannot read it. Never granted to gym_app.
 
 \set ON_ERROR_STOP on
 
@@ -28,6 +30,12 @@ ALTER ROLE gym_auth_reader NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSR
 -- The migrator must be able to SET ROLE to it to make it a function owner (PostgreSQL rule),
 -- but does not inherit its privileges.
 GRANT gym_auth_reader TO gym_migrator WITH INHERIT FALSE, SET TRUE;
+
+-- Owner of the audit writer function (Phase 2 Step 2). Cannot log in; INSERT-only on audit_log.
+SELECT 'CREATE ROLE gym_audit_writer NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS NOINHERIT NOREPLICATION'
+WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'gym_audit_writer') \gexec
+ALTER ROLE gym_audit_writer NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS NOINHERIT NOREPLICATION;
+GRANT gym_audit_writer TO gym_migrator WITH INHERIT FALSE, SET TRUE;
 
 -- Enforce the security-relevant attributes even if the roles already existed.
 ALTER ROLE gym_app NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
@@ -47,6 +55,7 @@ ALTER SCHEMA public OWNER TO gym_migrator;
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 GRANT USAGE ON SCHEMA public TO gym_app;
 GRANT USAGE ON SCHEMA public TO gym_auth_reader;
+GRANT USAGE ON SCHEMA public TO gym_audit_writer;
 
 -- Every table/sequence the migrator creates in the future is usable (not alterable) by gym_app.
 ALTER DEFAULT PRIVILEGES FOR ROLE gym_migrator IN SCHEMA public

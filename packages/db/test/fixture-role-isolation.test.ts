@@ -25,7 +25,10 @@ const FIXTURE_TABLES: Record<string, string[]> = {
   gym_membership_roles: ['DELETE', 'INSERT', 'SELECT'],
 };
 /** RLS tables deliberately NOT fixture-accessible. Every RLS table must be in one of the two. */
-const EXCLUDED_RLS_TABLES: string[] = [];
+const EXCLUDED_RLS_TABLES: string[] = [
+  // Append-only; written only through audit_record. Tests read it via the admin connection.
+  'audit_log',
+];
 
 const REPO_ROOT = join(process.cwd(), '..', '..');
 
@@ -368,6 +371,46 @@ describe('source scans', () => {
       readFileSync(f, 'utf8').includes('ADMIN_DATABASE_URL'),
     );
     expect(offenders.map((f) => relative(REPO_ROOT, f))).toEqual([]);
+  });
+
+  it('ADMIN_DATABASE_URL is never in an app runtime .env file, and runtime scripts never load test env files', () => {
+    // Runtime env files are what `dev` / `start` load (security review M-A-1). Test-only
+    // `.env.test` files are deliberately not in this list.
+    const runtimeEnvNames = ['.env', '.env.local', '.env.development', '.env.production'];
+    const appsDir = join(REPO_ROOT, 'apps');
+    const offenders: string[] = [];
+    const runtimeScripts: string[] = [];
+    for (const app of readdirSync(appsDir)) {
+      for (const name of runtimeEnvNames) {
+        const file = join(appsDir, app, name);
+        let text = '';
+        try {
+          text = readFileSync(file, 'utf8');
+        } catch {
+          continue; // file does not exist (normal in CI)
+        }
+        if (/^\s*ADMIN_DATABASE_URL\s*=/m.test(text)) offenders.push(relative(REPO_ROOT, file));
+      }
+      let scripts: Record<string, string> = {};
+      try {
+        scripts =
+          (
+            JSON.parse(readFileSync(join(appsDir, app, 'package.json'), 'utf8')) as {
+              scripts?: Record<string, string>;
+            }
+          ).scripts ?? {};
+      } catch {
+        continue;
+      }
+      for (const [name, command] of Object.entries(scripts)) {
+        if (!['dev', 'start', 'test:e2e', 'seed:super-admin'].includes(name)) continue;
+        runtimeScripts.push(`${app}:${name}`);
+        if (/\.env\.test\b/.test(command))
+          offenders.push(`${app} script "${name}" loads .env.test`);
+      }
+    }
+    expect(runtimeScripts).toContain('api:start');
+    expect(offenders).toEqual([]);
   });
 
   it('the tenant context is never set at session level', () => {

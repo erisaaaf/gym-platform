@@ -26,6 +26,7 @@
 - **2026-11-22: Phase 2 authentication (`bf95b60`) passed CI #4 (2m 26s). TD-024 verified. Next Phase 2 steps (permissions, tenancy tables, tenant isolation + RLS, cross-gym and privacy tests) not started.**
 - **2026-11-22: Dependabot grouping corrected (`27447d3`, CI green). Dependabot PR #2 (grouped dev-tooling update, 9 packages) closed without merging: it included TypeScript 7.0.2, which the current `typescript-eslint` does not support (`pnpm lint` failed). See §6a.**
 - **2026-11-23: Phase 2 Step 1 tenancy implemented locally (not committed): gyms/memberships/roles with FORCE RLS, `gym_auth_reader` lookup functions, `withTenantContext`, database membership resolver (closes M6), `memberships.read` + read-only membership endpoints, test-only fixture role and isolation suites. Password reset/email verification moved to Phase 3; P1–P6 to the Phase 10 gate.**
+- **2026-11-23: Phase 2 Step 1 committed (`7e4a3d5`); CI #23 green (reported). Phase 2 Step 2 audit log implemented locally (not committed): append-only `audit_log`, writer role and function, session-revocation events. Read endpoint, Better Auth events, GYM/PLATFORM events, retention and Options C/D deferred.**
 
 ## 3. Phase 1: what exists and how it was verified
 
@@ -52,16 +53,16 @@
 
 ## 3a. Phase 2 progress
 
-| Step                                                                                                            | Status                                                                                                                                                                                                                            |
-| --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. Authentication library evaluation + spike                                                                    | **Done**. Better Auth recommended (TD-023). Spike in an isolated scratch project; nothing installed in the repo                                                                                                                   |
-| 2. Auth schema, Better Auth integration (hashed sessions, Argon2id, rate limits, 2FA policy, seed), web proxies | **Done, CI-verified** (CI #4, `bf95b60`, 2026-11-22): 81 unit/integration tests + 14 end-to-end proxy checks. Next: permissions package, tenancy tables, tenant guard + RLS, isolation tests T1–T8 and privacy tests P1–P6        |
-| Decisions TD-023 to TD-029                                                                                      | All approved (2026-11-21). TD-024 option B **verified** in CI #4 (2026-11-22)                                                                                                                                                     |
-| 3. Schema                                                                                                       | **Done locally (2026-11-23), CI pending**: auth tables (CI-verified) plus tenancy tables `gyms`, `gym_memberships`, `gym_membership_roles` (migration `tenancy_core`, DATABASE_SCHEMA.md §5a). **Not started**: audit log         |
-| 4. Authentication (Fastify integration, web proxy, mobile bearer, 2FA for Super Admin)                          | **Done, CI-verified** (see step 2)                                                                                                                                                                                                |
-| 5. Authorization (permissions package, role → permission map)                                                   | **Done, CI-verified** (`550e0ff`). 2026-11-23: `memberships.read` added for Owner and Admin (local, CI pending)                                                                                                                   |
-| 6. Tenant isolation layers 1–3 (request guard, scoped client, RLS)                                              | **Partly done locally (2026-11-23), CI pending**: layer 1 (guards + database membership resolver), layer 3 (FORCE RLS on tenancy tables), `withTenantContext`. **Not started**: layer 2 scoped data-access layer (M4, paths b–d)  |
-| 7. Cross-tenant isolation (T1–T8)                                                                               | **Done locally for the tenancy tables and membership endpoints (2026-11-23), CI pending**: T1, T2, T4, T5, T6, T7, T8, T3 at database level. **Open**: T3 at API level (needs a write endpoint). P1–P6 moved to the Phase 10 gate |
+| Step                                                                                                            | Status                                                                                                                                                                                                                                    |
+| --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Authentication library evaluation + spike                                                                    | **Done**. Better Auth recommended (TD-023). Spike in an isolated scratch project; nothing installed in the repo                                                                                                                           |
+| 2. Auth schema, Better Auth integration (hashed sessions, Argon2id, rate limits, 2FA policy, seed), web proxies | **Done, CI-verified** (CI #4, `bf95b60`, 2026-11-22): 81 unit/integration tests + 14 end-to-end proxy checks. Next: permissions package, tenancy tables, tenant guard + RLS, isolation tests T1–T8 and privacy tests P1–P6                |
+| Decisions TD-023 to TD-029                                                                                      | All approved (2026-11-21). TD-024 option B **verified** in CI #4 (2026-11-22)                                                                                                                                                             |
+| 3. Schema                                                                                                       | Auth and tenancy tables **CI-verified** (`7e4a3d5`, CI #23). **Audit log done locally (2026-11-23), CI pending**: `audit_log`, `gym_audit_writer`, `audit_record`, append-only triggers (migration `audit_log`, docs/AUDIT_LOG_DESIGN.md) |
+| 4. Authentication (Fastify integration, web proxy, mobile bearer, 2FA for Super Admin)                          | **Done, CI-verified** (see step 2)                                                                                                                                                                                                        |
+| 5. Authorization (permissions package, role → permission map)                                                   | **Done, CI-verified** (`550e0ff`). 2026-11-23: `memberships.read` added for Owner and Admin (local, CI pending)                                                                                                                           |
+| 6. Tenant isolation layers 1–3 (request guard, scoped client, RLS)                                              | **Partly done locally (2026-11-23), CI pending**: layer 1 (guards + database membership resolver), layer 3 (FORCE RLS on tenancy tables), `withTenantContext`. **Not started**: layer 2 scoped data-access layer (M4, paths b–d)          |
+| 7. Cross-tenant isolation (T1–T8)                                                                               | **Done locally for the tenancy tables and membership endpoints (2026-11-23), CI pending**: T1, T2, T4, T5, T6, T7, T8, T3 at database level. **Open**: T3 at API level (needs a write endpoint). P1–P6 moved to the Phase 10 gate         |
 
 ## 4. Deliberately not built in Phase 1
 
@@ -110,6 +111,14 @@ Configured in `.github/dependabot.yml` (TD-028 monitoring):
 
 **Status:** the grouping issue (majors bundled with routine updates, PR #2) is **resolved**.
 TDEBT-001 and TDEBT-003 stay **open** until their compatibility blockers are resolved.
+
+## 6b. Operational steps for the audit-log migration
+
+- Run `packages/db/sql/setup-roles.sql` in each target database environment **before** applying
+  the `audit_log` migration. The migration expects `gym_audit_writer` and fails safely (no
+  changes) if it does not exist.
+- Local status (2026-11-23): applied to `gym_platform_test` only; the dev database
+  `gym_platform` has not received it yet.
 
 ## 7. Environment notes (this development machine)
 

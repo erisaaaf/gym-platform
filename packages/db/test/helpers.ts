@@ -28,9 +28,14 @@ export async function connect(envName: string, database?: string): Promise<pg.Cl
   return client;
 }
 
-export async function resetTenancy(migrator: pg.Client) {
-  // TRUNCATE is not subject to RLS; the owner (migrator) may truncate but cannot read rows.
-  await migrator.query('TRUNCATE gym_membership_roles, gym_memberships, gyms, users CASCADE');
+export async function resetTenancy(migrator: pg.Client, fixtures: pg.Client) {
+  // audit_log is append-only and references gyms: TRUNCATE gyms CASCADE would reach it and is
+  // blocked. Tenancy rows are deleted through the fixture role (DELETE is subject to its test-only
+  // policy); users are truncated by the owner. Audit rows are never deleted by test cleanup.
+  await fixtures.query('DELETE FROM gym_membership_roles');
+  await fixtures.query('DELETE FROM gym_memberships');
+  await fixtures.query('DELETE FROM gyms');
+  await migrator.query('TRUNCATE users CASCADE');
 }
 
 export type GymStatus = 'PENDING' | 'ACTIVE' | 'SUSPENDED' | 'ARCHIVED';
