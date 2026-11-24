@@ -361,6 +361,8 @@ The database also enforces hashing: `CHECK (token ~ '^sha256:[A-Za-z0-9_-]{43}$'
 `apps/api/test-e2e/web-proxy.e2e.ts` (through the real Next.js proxies). All pass locally;
 **Verified 2026-11-22:** GitHub Actions CI #4 on commit `bf95b60` passed (unit, integration and end-to-end proxy suites, all conditions above). Status: implemented and verified. The conditions above stay in force: any Better Auth upgrade must pass the adapter compatibility test and S1–S7 again.
 
+**Follow-up 2026-11-24 (approved, not implemented):** `/list-sessions` still returns the stored `sha256:` hash in the `token` field (it cannot be used as a token). It will be replaced by an explicit response allow-list without `token`; see IMPLEMENTATION_STATUS.md §6c (I-2b).
+
 **Product-owner decision 2026-11-21:** option B approved **for isolated evaluation only**.
 TD-024 stays pending until the product owner reviews the option B test report. The wrapper
 may not be finalized or merged unless: S1–S6 pass; the original client token works while the

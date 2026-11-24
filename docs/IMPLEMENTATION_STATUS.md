@@ -1,6 +1,6 @@
 # Implementation Status
 
-> Last updated: 2026-11-22 · **Current phase: Phase 2, In Progress**
+> Last updated: 2026-11-24 · **Current phase: Phase 2, In Progress**
 
 ## 1. Phase status
 
@@ -27,6 +27,7 @@
 - **2026-11-22: Dependabot grouping corrected (`27447d3`, CI green). Dependabot PR #2 (grouped dev-tooling update, 9 packages) closed without merging: it included TypeScript 7.0.2, which the current `typescript-eslint` does not support (`pnpm lint` failed). See §6a.**
 - **2026-11-23: Phase 2 Step 1 tenancy implemented locally (not committed): gyms/memberships/roles with FORCE RLS, `gym_auth_reader` lookup functions, `withTenantContext`, database membership resolver (closes M6), `memberships.read` + read-only membership endpoints, test-only fixture role and isolation suites. Password reset/email verification moved to Phase 3; P1–P6 to the Phase 10 gate.**
 - **2026-11-23: Phase 2 Step 1 committed (`7e4a3d5`); CI #23 green (reported). Phase 2 Step 2 audit log implemented locally (not committed): append-only `audit_log`, writer role and function, session-revocation events. Read endpoint, Better Auth events, GYM/PLATFORM events, retention and Options C/D deferred.**
+- **2026-11-23: Phase 2 Step 2 committed (`ad836dc`); CI green (reported). `audit_log` migration applied to the dev database `gym_platform` after a verified backup; migration status up to date. Post-migration security review: no Critical/High/Medium findings (see §6c). Next: Phase 2 Step 3, scoped data-access layer (M4, paths b–d).**
 
 ## 3. Phase 1: what exists and how it was verified
 
@@ -53,16 +54,16 @@
 
 ## 3a. Phase 2 progress
 
-| Step                                                                                                            | Status                                                                                                                                                                                                                                    |
-| --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. Authentication library evaluation + spike                                                                    | **Done**. Better Auth recommended (TD-023). Spike in an isolated scratch project; nothing installed in the repo                                                                                                                           |
-| 2. Auth schema, Better Auth integration (hashed sessions, Argon2id, rate limits, 2FA policy, seed), web proxies | **Done, CI-verified** (CI #4, `bf95b60`, 2026-11-22): 81 unit/integration tests + 14 end-to-end proxy checks. Next: permissions package, tenancy tables, tenant guard + RLS, isolation tests T1–T8 and privacy tests P1–P6                |
-| Decisions TD-023 to TD-029                                                                                      | All approved (2026-11-21). TD-024 option B **verified** in CI #4 (2026-11-22)                                                                                                                                                             |
-| 3. Schema                                                                                                       | Auth and tenancy tables **CI-verified** (`7e4a3d5`, CI #23). **Audit log done locally (2026-11-23), CI pending**: `audit_log`, `gym_audit_writer`, `audit_record`, append-only triggers (migration `audit_log`, docs/AUDIT_LOG_DESIGN.md) |
-| 4. Authentication (Fastify integration, web proxy, mobile bearer, 2FA for Super Admin)                          | **Done, CI-verified** (see step 2)                                                                                                                                                                                                        |
-| 5. Authorization (permissions package, role → permission map)                                                   | **Done, CI-verified** (`550e0ff`). 2026-11-23: `memberships.read` added for Owner and Admin (local, CI pending)                                                                                                                           |
-| 6. Tenant isolation layers 1–3 (request guard, scoped client, RLS)                                              | **Partly done locally (2026-11-23), CI pending**: layer 1 (guards + database membership resolver), layer 3 (FORCE RLS on tenancy tables), `withTenantContext`. **Not started**: layer 2 scoped data-access layer (M4, paths b–d)          |
-| 7. Cross-tenant isolation (T1–T8)                                                                               | **Done locally for the tenancy tables and membership endpoints (2026-11-23), CI pending**: T1, T2, T4, T5, T6, T7, T8, T3 at database level. **Open**: T3 at API level (needs a write endpoint). P1–P6 moved to the Phase 10 gate         |
+| Step                                                                                                            | Status                                                                                                                                                                                                                      |
+| --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Authentication library evaluation + spike                                                                    | **Done**. Better Auth recommended (TD-023). Spike in an isolated scratch project; nothing installed in the repo                                                                                                             |
+| 2. Auth schema, Better Auth integration (hashed sessions, Argon2id, rate limits, 2FA policy, seed), web proxies | **Done, CI-verified** (CI #4, `bf95b60`, 2026-11-22): 81 unit/integration tests + 14 end-to-end proxy checks. Next: permissions package, tenancy tables, tenant guard + RLS, isolation tests T1–T8 and privacy tests P1–P6  |
+| Decisions TD-023 to TD-029                                                                                      | All approved (2026-11-21). TD-024 option B **verified** in CI #4 (2026-11-22)                                                                                                                                               |
+| 3. Schema                                                                                                       | Auth and tenancy tables **CI-verified** (`7e4a3d5`, CI #23). Audit log **CI-verified** (`ad836dc`): `audit_log`, `gym_audit_writer`, `audit_record`, append-only triggers (migration `audit_log`, docs/AUDIT_LOG_DESIGN.md) |
+| 4. Authentication (Fastify integration, web proxy, mobile bearer, 2FA for Super Admin)                          | **Done, CI-verified** (see step 2)                                                                                                                                                                                          |
+| 5. Authorization (permissions package, role → permission map)                                                   | **Done, CI-verified** (`550e0ff`). 2026-11-23: `memberships.read` added for Owner and Admin (CI-verified, `7e4a3d5`)                                                                                                        |
+| 6. Tenant isolation layers 1–3 (request guard, scoped client, RLS)                                              | **Partly done, CI-verified (`7e4a3d5`)**: layer 1 (guards + database membership resolver), layer 3 (FORCE RLS on tenancy tables), `withTenantContext`. **Not started**: layer 2 scoped data-access layer (M4, paths b–d)    |
+| 7. Cross-tenant isolation (T1–T8)                                                                               | **Done for the tenancy tables and membership endpoints, CI-verified (`7e4a3d5`)**: T1, T2, T4, T5, T6, T7, T8, T3 at database level. **Open**: T3 at API level (needs a write endpoint). P1–P6 moved to the Phase 10 gate   |
 
 ## 4. Deliberately not built in Phase 1
 
@@ -117,8 +118,21 @@ TDEBT-001 and TDEBT-003 stay **open** until their compatibility blockers are res
 - Run `packages/db/sql/setup-roles.sql` in each target database environment **before** applying
   the `audit_log` migration. The migration expects `gym_audit_writer` and fails safely (no
   changes) if it does not exist.
-- Local status (2026-11-23): applied to `gym_platform_test` only; the dev database
-  `gym_platform` has not received it yet.
+- Local status (2026-11-23): applied to `gym_platform_test` and to the dev database
+  `gym_platform` (verified backup taken first; `prisma migrate status` up to date). Do not
+  rerun or reverse it.
+
+## 6c. Post-migration security review (2026-11-23, read-only)
+
+No Critical, High or Medium findings. Recommendation: proceed with the scoped data-access layer.
+
+| ID   | Finding                                                                                                                                      | Status                                                                                                                  |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| L-1  | A rare concurrent session-revocation race can return HTTP 500                                                                                | Open (low)                                                                                                              |
+| L-5  | The revocation concurrency test could be stronger                                                                                            | Open (low)                                                                                                              |
+| I-1  | Actor and gym context (`app.current_actor_id`, `app.current_gym_id`) are set by the application; code running as `gym_app` could forge them  | **Accepted for now. Must be resolved before production** (pre-production security review)                               |
+| I-2  | `gym_app` has full access to `sessions`, including token hashes                                                                              | Open: investigated 2026-11-24 (read-only). Option A (column-level `UPDATE`) proposed, needs separate approval           |
+| I-2b | `list-sessions` returns each session's stored `sha256:` token hash to the client (known since TD-024; the hash is never accepted as a token) | Fix approved 2026-11-24: explicit response allow-list without `token`. No frontend consumer exists yet. Not implemented |
 
 ## 7. Environment notes (this development machine)
 
@@ -159,7 +173,7 @@ assigned members, own classes, consent-gated data). These are **denied** until d
 ## Permissions security review (2026-11-22)
 
 Review of the permissions package and API guards. Fixes approved by the product owner:
-H1, M1, M4, M5, L2, L4, L5, the M1/M4 gap fix 3a, and its follow-up fixes H-3a-1 and M-3a-2. **Implemented locally, not committed.**
+H1, M1, M4, M5, L2, L4, L5, the M1/M4 gap fix 3a, and its follow-up fixes H-3a-1 and M-3a-2. **Committed (`550e0ff`) and CI-verified.**
 
 | ID        | Finding                                                                                                                                                             | Status                                                                                                                                                                                                                                                                 |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -178,7 +192,7 @@ H1, M1, M4, M5, L2, L4, L5, the M1/M4 gap fix 3a, and its follow-up fixes H-3a-1
 | L5        | Regenerable role-map snapshot                                                                                                                                       | **Fixed.** Snapshot removed; the expected map is written out by hand in the test, so `vitest -u` cannot change it                                                                                                                                                      |
 | M2        | Staff management not limited by the target person's roles                                                                                                           | **Open: needs business rules** (may an Admin change roles of a person who is also Owner? remove the last Owner? change own roles?)                                                                                                                                     |
 | M3        | Owners/Admins can assign themselves Trainer                                                                                                                         | **Open: product decision**                                                                                                                                                                                                                                             |
-| M6        | Membership/gym status depends on the future resolver                                                                                                                | **Fixed locally (2026-11-23), CI pending**: database resolver uses `SECURITY DEFINER` functions that return roles only for ACTIVE membership + ACTIVE gym; 12 status combinations tested                                                                               |
+| M6        | Membership/gym status depends on the future resolver                                                                                                                | **Fixed, CI-verified (`7e4a3d5`)**: database resolver uses `SECURITY DEFINER` functions that return roles only for ACTIVE membership + ACTIVE gym; 12 status combinations tested                                                                                       |
 | Paths b–d | Deferred M4 risks: (b) handlers can access the full database client; (c) modules can call `authorizeGym` directly; (d) modules can create their own database client | **Open.** Planned resolution: the M4 scoped data-access layer, including import restrictions and scoped repositories. Server-generated authorization scope must remain inaccessible to handlers and clients                                                            |
 | L1        | Trainer gets read only (matrix says view/create/edit, assigned)                                                                                                     | Open: conservative reading, needs confirmation                                                                                                                                                                                                                         |
 | L3        | Platform permissions are an interpretation                                                                                                                          | Open: provisional until the Super Admin features are specified                                                                                                                                                                                                         |
