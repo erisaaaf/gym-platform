@@ -323,6 +323,19 @@ describe.skipIf(!hasTestDatabase)('authentication security', () => {
         headers: webHeaders(enrolled.token, 'platform'),
       });
       expect(list.statusCode).toBe(200);
+      // I-2b: the platform surface uses the same response allow-list (no stored token hash).
+      expect(list.body).not.toContain('sha256:');
+      for (const item of list.json() as Record<string, unknown>[]) {
+        expect(Object.keys(item).sort()).toEqual([
+          'createdAt',
+          'current',
+          'expiresAt',
+          'id',
+          'ipAddress',
+          'updatedAt',
+          'userAgent',
+        ]);
+      }
 
       const second = await signIn(app, admin.email, { surface: 'platform' });
       expect(second.body).toMatchObject({ twoFactorRedirect: true });

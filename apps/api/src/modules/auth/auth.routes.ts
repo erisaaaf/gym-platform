@@ -97,6 +97,64 @@ function toHeaders(request: FastifyRequest, clientIpHeader: string): Headers {
   return headers;
 }
 
+/**
+ * `/list-sessions` response allow-list (TD-024 follow-up, I-2b). Better Auth returns the stored
+ * session row, whose `token` is the `sha256:` hash. Only these fields reach the client; any other
+ * field (token, userId, future additions) is dropped. `current` marks the caller's own session.
+ */
+const listedSessionSchema = z.object({
+  id: z.string(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  expiresAt: z.string(),
+  ipAddress: z.string().nullable().optional(),
+  userAgent: z.string().nullable().optional(),
+});
+
+export interface ListedSession {
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+  expiresAt: string;
+  ipAddress: string | null;
+  userAgent: string | null;
+  current: boolean;
+}
+
+export function toListedSessions(body: unknown, currentSessionId: string): ListedSession[] {
+  const rows = z.array(listedSessionSchema).parse(body);
+  const current = currentSessionId.toLowerCase();
+  return rows.map((row) => ({
+    id: row.id,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+    expiresAt: row.expiresAt,
+    ipAddress: row.ipAddress ?? null,
+    userAgent: row.userAgent ?? null,
+    current: row.id.toLowerCase() === current,
+  }));
+}
+
+/** Like sendWebResponse, but replaces a successful `/list-sessions` body with the allow-list. */
+async function sendListSessionsResponse(
+  reply: FastifyReply,
+  response: Response,
+  session: AuthenticatedSession | null,
+) {
+  if (response.status !== 200) return sendWebResponse(reply, response);
+  // Never pass a 200 body through unfiltered, even if our own session lookup found nothing.
+  const listed = toListedSessions(await response.json(), session?.sessionId ?? '');
+  void reply.status(200);
+  response.headers.forEach((value, key) => {
+    // The body changes, so length/encoding headers from Better Auth no longer apply.
+    if (key === 'set-cookie' || key === 'content-length' || key === 'content-encoding') return;
+    void reply.header(key, value);
+  });
+  const cookies = response.headers.getSetCookie();
+  if (cookies.length > 0) void reply.header('set-cookie', cookies);
+  return reply.type('application/json; charset=utf-8').send(JSON.stringify(listed));
+}
+
 async function sendWebResponse(reply: FastifyReply, response: Response) {
   void reply.status(response.status);
   response.headers.forEach((value, key) => {
@@ -170,8 +228,9 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRouteDeps) {
           reason: 'Better Auth endpoint: authenticates itself (allow-listed, TD-023)',
         },
         handler: async (request, reply) => {
+          let session: AuthenticatedSession | null = null;
           if (!ENROLMENT_ALLOWED.has(route.path)) {
-            const session = await loadSession(surface, request);
+            session = await loadSession(surface, request);
             if (session) await enforceTwoFactorPolicy(session);
           }
           let body: unknown = request.body ?? {};
@@ -184,7 +243,11 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRouteDeps) {
             headers: toHeaders(request, clientIpHeader),
             body: request.method === 'GET' ? undefined : JSON.stringify(body),
           });
-          return sendWebResponse(reply, await auths[surface].handler(webRequest));
+          const response = await auths[surface].handler(webRequest);
+          if (route.path === '/list-sessions') {
+            return sendListSessionsResponse(reply, response, session);
+          }
+          return sendWebResponse(reply, response);
         },
       });
     }

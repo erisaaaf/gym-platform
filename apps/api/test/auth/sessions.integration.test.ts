@@ -177,19 +177,84 @@ describe.skipIf(!hasTestDatabase)('sessions (TD-024 option B, production-style c
     expect(await whoAmI(app, mobileHeaders(newToken))).toBe(user.email);
   });
 
-  it('list-sessions returns no usable token', async () => {
-    const user = await createUser();
-    const { token } = await signIn(app, user.email);
-    const res = await app.inject({
-      method: 'GET',
-      url: '/v1/auth/list-sessions',
-      headers: webHeaders(token),
+  describe('list-sessions response allow-list (TD-024 follow-up, I-2b)', () => {
+    const ALLOWED = [
+      'createdAt',
+      'current',
+      'expiresAt',
+      'id',
+      'ipAddress',
+      'updatedAt',
+      'userAgent',
+    ];
+
+    it('returns only allow-listed fields: no token, no stored hash, no user ID', async () => {
+      const user = await createUser();
+      const web = await signIn(app, user.email);
+      const mobile = await signIn(app, user.email); // a second session of the same user
+      const res = await app.inject({
+        method: 'GET',
+        url: '/v1/auth/list-sessions',
+        headers: webHeaders(web.token),
+      });
+      expect(res.statusCode).toBe(200);
+      expect(res.headers['content-type']).toMatch(/^application\/json/);
+      const listed = res.json() as Record<string, unknown>[];
+      expect(listed).toHaveLength(2);
+      for (const item of listed) expect(Object.keys(item).sort()).toEqual(ALLOWED);
+
+      // Nothing token-like reaches the client: neither raw tokens nor stored hashes.
+      const rows = await db!.session.findMany({ where: { userId: user.id } });
+      expect(rows).toHaveLength(2);
+      expect(res.body).not.toContain('sha256:');
+      for (const row of rows) expect(res.body).not.toContain(row.token);
+      for (const credentials of [web, mobile]) {
+        expect(res.body).not.toContain(rawPart(credentials.token));
+      }
+      expect(res.body).not.toContain(user.id);
     });
-    expect(res.statusCode).toBe(200);
-    expect(res.body).not.toContain(rawPart(token));
-    const [listed] = res.json() as { token: string }[];
-    expect(await whoAmI(app, webHeaders(listed!.token))).toBeNull();
-    expect(await whoAmI(app, webHeaders(await sign(listed!.token)))).toBeNull();
+
+    it('marks exactly the calling session as current', async () => {
+      const user = await createUser();
+      const first = await signIn(app, user.email);
+      const second = await signIn(app, user.email);
+      for (const caller of [first, second]) {
+        const res = await app.inject({
+          method: 'GET',
+          url: '/v1/auth/list-sessions',
+          headers: mobileHeaders(caller.token),
+        });
+        expect(res.statusCode).toBe(200);
+        const listed = res.json() as { id: string; current: boolean }[];
+        const own = await db!.session.findFirst({
+          where: { token: hashSessionToken(rawPart(caller.token)) },
+          select: { id: true },
+        });
+        expect(listed.filter((s) => s.current).map((s) => s.id)).toEqual([own!.id]);
+      }
+    });
+
+    it('lists only the caller’s own sessions', async () => {
+      const user = await createUser();
+      const other = await createUser();
+      const mine = await signIn(app, user.email);
+      await signIn(app, other.email);
+      const res = await app.inject({
+        method: 'GET',
+        url: '/v1/auth/list-sessions',
+        headers: webHeaders(mine.token),
+      });
+      const otherRows = await db!.session.findMany({ where: { userId: other.id } });
+      const ids = (res.json() as { id: string }[]).map((s) => s.id);
+      expect(ids).toHaveLength(1);
+      for (const row of otherRows) expect(ids).not.toContain(row.id);
+    });
+
+    it('unauthenticated requests are refused and carry no session data', async () => {
+      const res = await app.inject({ method: 'GET', url: '/v1/auth/list-sessions' });
+      expect(res.statusCode).toBe(401);
+      expect(res.body).not.toContain('sha256:');
+    });
   });
 
   describe('replacement session endpoints', () => {
