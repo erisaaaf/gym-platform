@@ -1,28 +1,4 @@
-import { PrismaPg } from '@prisma/adapter-pg';
-import { PrismaClient } from './generated/prisma/client';
-
-export interface CreatePrismaClientOptions {
-  /** PostgreSQL connection string. At runtime this must be the restricted `gym_app` role. */
-  connectionString: string;
-  /** Log every SQL query (development only). */
-  logQueries?: boolean;
-}
-
-/**
- * Creates a Prisma client backed by the `pg` driver adapter.
- *
- * Create ONE client per process and reuse it. Each client owns a connection pool.
- */
-export function createPrismaClient({
-  connectionString,
-  logQueries = false,
-}: CreatePrismaClientOptions) {
-  const adapter = new PrismaPg({ connectionString });
-  return new PrismaClient({
-    adapter,
-    log: logQueries ? ['query', 'warn', 'error'] : ['warn', 'error'],
-  });
-}
+import type { createPrismaClient } from './client-factory';
 
 export type DatabaseClient = ReturnType<typeof createPrismaClient>;
 

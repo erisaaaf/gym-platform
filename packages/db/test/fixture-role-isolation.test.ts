@@ -11,7 +11,8 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { assertRestrictedRuntimeRole, createPrismaClient, UnsafeDatabaseRoleError } from '../src';
+import { assertRestrictedRuntimeRole, UnsafeDatabaseRoleError } from '../src';
+import { createPrismaClient } from '../src/client-factory';
 import { connect, requireEnv } from './helpers';
 
 const ROLE = 'gym_test_fixtures';

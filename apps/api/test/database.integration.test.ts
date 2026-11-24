@@ -2,12 +2,8 @@
  * Integration tests against the real local test database (`pnpm db:up`).
  * These run the full HTTP pipeline with a real Prisma client and the real runtime role.
  */
-import {
-  assertRestrictedRuntimeRole,
-  checkDatabaseConnection,
-  createPrismaClient,
-  type DatabaseClient,
-} from '@gym/db';
+import { assertRestrictedRuntimeRole, checkDatabaseConnection, type DatabaseClient } from '@gym/db';
+import { createPrismaClient } from '@gym/db/client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app';
 

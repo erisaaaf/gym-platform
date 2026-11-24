@@ -3,7 +3,7 @@
  * real sessions, real audit_record and RLS. Audit rows are read only via the admin test connection
  * and are never deleted; each test asserts on its own request IDs and fresh users.
  */
-import { createPrismaClient } from '@gym/db';
+import { createPrismaClient } from '@gym/db/client';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { App } from '../../src/app';
 import {

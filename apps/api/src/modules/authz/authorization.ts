@@ -15,6 +15,7 @@ import {
 } from '@gym/permissions';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { createGymAccessGuards, type VerifiedGymMember } from '../../data-access/access';
 import { AppError, ForbiddenError, UnauthorizedError } from '../../lib/errors';
 import { markGuard } from '../../lib/route-access';
 import type { AuthSurface } from '../auth/auth';
@@ -52,8 +53,8 @@ export class ScopedPermissionGuardError extends Error {
   constructor(permission: string) {
     super(
       `"${permission}" is a scoped permission (self/assigned/own/shared). It cannot authorize a ` +
-        'route on its own because nothing would force the query to be filtered. Scoped access ' +
-        'needs the scoped data-access layer (not built yet; see IMPLEMENTATION_STATUS.md).',
+        'route on its own because nothing would force the query to be filtered. Use ' +
+        'requireGymAccess (data-access/access.ts) with a scoped repository instead.',
     );
     this.name = 'ScopedPermissionGuardError';
   }
@@ -106,45 +107,62 @@ export function createAuthorization(deps: AuthorizationDeps) {
     });
   }
 
+  const requireAppSession = deps.requireSession('app');
+
+  /**
+   * Shared by both gym guards: app-surface session, `:gymId` from the path (UUID, lower case),
+   * an ACTIVE membership in an ACTIVE gym (database resolver), and the TD-029 per-gym 2FA rule.
+   */
+  async function verifyGymMember(request: FastifyRequest): Promise<VerifiedGymMember> {
+    await requireAppSession(request);
+    const session = sessionOf(request);
+    const params = (request.params ?? {}) as Record<string, unknown>;
+    const parsed = gymIdSchema.safeParse(params.gymId);
+    if (!parsed.success) throw new InvalidGymContextError();
+    const gymId = parsed.data.toLowerCase();
+
+    const roles = await resolver.activeGymRoles(session.userId, gymId);
+    if (!roles) throw forbidden();
+    const knownRoles = roles.filter(isGymRole);
+
+    // TD-029, second layer: the session guard already applies the rule account-wide;
+    // this re-checks against the roles held in THIS gym, so a privileged role can never be
+    // exercised without 2FA even if the account-wide lookup were wrong.
+    if (!session.twoFactorEnabled && gymRolesRequireTwoFactor(knownRoles)) {
+      throw new TwoFactorEnrolmentRequiredError();
+    }
+    return { userId: session.userId, gymId, roles: knownRoles };
+  }
+
   /**
    * Guard: an UNSCOPED gym permission for the gym in the `:gymId` path parameter, on the
    * app surface (dashboard + mobile). Platform roles do not apply.
-   * Scoped permissions are refused at startup (M4).
+   * Scoped permissions are refused at startup (M4): use requireGymAccess for those.
    */
   function requireGymPermission(permission: GymPermission) {
     if (!isGymPermission(permission)) throw new Error(`Unknown gym permission: ${permission}`);
     if (isScopedPermission(permission)) throw new ScopedPermissionGuardError(permission);
-    const requireSession = deps.requireSession('app');
     return markGuard('gym-permission', async (request: FastifyRequest) => {
-      await requireSession(request);
-      const session = sessionOf(request);
-      const params = (request.params ?? {}) as Record<string, unknown>;
-      const parsed = gymIdSchema.safeParse(params.gymId);
-      if (!parsed.success) throw new InvalidGymContextError();
-      const gymId = parsed.data.toLowerCase();
-
-      const roles = await resolver.activeGymRoles(session.userId, gymId);
-      if (!roles) throw forbidden();
-      const knownRoles = roles.filter(isGymRole);
-
-      // TD-029, second layer: the session guard already applies the rule account-wide;
-      // this re-checks against the roles held in THIS gym, so a privileged role can never be
-      // exercised without 2FA even if the account-wide lookup were wrong.
-      if (!session.twoFactorEnabled && gymRolesRequireTwoFactor(knownRoles)) {
-        throw new TwoFactorEnrolmentRequiredError();
-      }
-
+      const member = await verifyGymMember(request);
       const principal: Principal = {
-        userId: session.userId,
+        userId: member.userId,
         platformRoles: [],
-        gym: { gymId, roles: knownRoles },
+        gym: { gymId: member.gymId, roles: member.roles },
       };
-      if (!authorizeGym(principal, gymId, permission).allowed) throw forbidden();
+      if (!authorizeGym(principal, member.gymId, permission).allowed) throw forbidden();
       request.principal = principal;
     });
   }
 
-  return { requirePlatformPermission, requireGymPermission };
+  /**
+   * Guard for scoped data access (M4): issues a trusted access object for the repositories.
+   * See data-access/access.ts.
+   */
+  const requireGymAccess = createGymAccessGuards(verifyGymMember, (guard) =>
+    markGuard('gym-access', guard),
+  );
+
+  return { requirePlatformPermission, requireGymPermission, requireGymAccess };
 }
 
 export type Authorization = ReturnType<typeof createAuthorization>;

@@ -2,7 +2,7 @@
 //   SEED_DATABASE_URL=<migrator connection> SUPER_ADMIN_EMAIL=... SUPER_ADMIN_NAME=... \
 //   SUPER_ADMIN_PASSWORD=... pnpm --filter @gym/api seed:super-admin
 // The password is read from the environment and never printed.
-import { createPrismaClient } from '@gym/db';
+import { createPrismaClient } from '@gym/db/client';
 import { createPasswordHasher } from '../src/modules/auth/password';
 import { seedFirstSuperAdmin } from '../src/modules/auth/seed-super-admin';
 

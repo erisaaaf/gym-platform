@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import Fastify, { type FastifyServerOptions } from 'fastify';
+import { createMembershipRepository } from './data-access/memberships.repository';
 import { enforceRouteClassification, type RouteAccessRecord } from './lib/route-access';
 import { registerAuthRoutes, type AuthRouteDeps } from './modules/auth/auth.routes';
 import {
@@ -93,7 +94,9 @@ export async function buildApp(options: AppOptions, deps: AppDependencies) {
     });
     app.decorate('authorization', authorization);
     authzRoutes(app, guards.requireSession, deps.auth.db);
-    membershipRoutes(app, authorization, deps.auth.db);
+    // Data access (M4): route modules receive repositories, never the database client.
+    const repositories = { memberships: createMembershipRepository(deps.auth.db) };
+    membershipRoutes(app, authorization, repositories);
   }
 
   return app;

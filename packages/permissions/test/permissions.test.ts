@@ -59,6 +59,7 @@ describe('catalog integrity', () => {
         'gym.billing.manage',
         'staff.manage',
         'memberships.read',
+        'memberships.read.self',
         'members.read',
         'members.create',
         'members.update',
@@ -83,6 +84,7 @@ describe('catalog integrity', () => {
         'gym.branding.manage',
         'staff.manage',
         'memberships.read',
+        'memberships.read.self',
         'members.read',
         'members.create',
         'members.update',
@@ -99,6 +101,7 @@ describe('catalog integrity', () => {
     );
     expect(sorted(GYM_ROLE_PERMISSIONS.RECEPTIONIST)).toEqual(
       sorted([
+        'memberships.read.self',
         'members.read',
         'members.create',
         'members.update',
@@ -112,6 +115,7 @@ describe('catalog integrity', () => {
     );
     expect(sorted(GYM_ROLE_PERMISSIONS.TRAINER)).toEqual(
       sorted([
+        'memberships.read.self',
         'members.read.assigned',
         'checkins.record.own',
         'classes.manage.own',
@@ -122,6 +126,7 @@ describe('catalog integrity', () => {
     );
     expect(sorted(GYM_ROLE_PERMISSIONS.MEMBER)).toEqual(
       sorted([
+        'memberships.read.self',
         'members.read.self',
         'members.update.self',
         'checkins.self',
@@ -383,6 +388,22 @@ describe('memberships.read (approved 2026-11-22)', () => {
   });
 });
 
+describe('memberships.read.self (approved 2026-11-24)', () => {
+  it('is held by all five gym roles and is a self-scoped permission', () => {
+    expect(GYM_ROLES).toEqual(['OWNER', 'ADMIN', 'RECEPTIONIST', 'TRAINER', 'MEMBER']);
+    for (const role of GYM_ROLES) {
+      expect(GYM_ROLE_PERMISSIONS[role]).toContain('memberships.read.self');
+    }
+    expect(isScopedPermission('memberships.read.self')).toBe(true);
+  });
+
+  it('does not imply the broad memberships.read', () => {
+    for (const role of ['RECEPTIONIST', 'TRAINER', 'MEMBER'] as const) {
+      expect(GYM_ROLE_PERMISSIONS[role]).not.toContain('memberships.read');
+    }
+  });
+});
+
 describe('scoped permissions (M4)', () => {
   it('classifies exactly the self/assigned/own/shared permissions as scoped', () => {
     const scoped = GYM_PERMISSIONS.filter(isScopedPermission).sort();
@@ -398,6 +419,7 @@ describe('scoped permissions (M4)', () => {
         'members.read.assigned',
         'members.read.self',
         'members.update.self',
+        'memberships.read.self',
         'workout_plans.manage.assigned',
         'workout_plans.self',
       ].sort(),

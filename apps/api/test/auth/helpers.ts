@@ -1,4 +1,5 @@
-import { createPrismaClient, type DatabaseClient } from '@gym/db';
+import type { DatabaseClient } from '@gym/db';
+import { createPrismaClient } from '@gym/db/client';
 import { buildApp, type App } from '../../src/app';
 import { setupAuth } from '../../src/modules/auth';
 import type { MembershipResolver } from '../../src/modules/authz/authorization';

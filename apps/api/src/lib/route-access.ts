@@ -10,20 +10,28 @@ import type { FastifyInstance, preHandlerHookHandler, RouteOptions } from 'fasti
  * Routes outside `/v1` (e.g. /health) are infrastructure and are listed explicitly.
  */
 
-const GUARD = Symbol('gym.route-guard');
+export type GuardKind = 'session' | 'platform-permission' | 'gym-permission' | 'gym-access';
 
-export type GuardKind = 'session' | 'platform-permission' | 'gym-permission';
+/** Guard kinds that satisfy the gym-route rule (3a). */
+const GYM_GUARD_KINDS: ReadonlySet<GuardKind> = new Set(['gym-permission', 'gym-access']);
+
+/**
+ * Registry of real guards (L-3a-3). The kind is kept in this module-private WeakMap, not on
+ * the function, so it cannot be copied to another function or set with defineProperty.
+ * Only the auth and authorization modules may import `markGuard` (ESLint +
+ * test/architecture.test.ts).
+ */
+const guards = new WeakMap<object, GuardKind>();
 
 /** Marks a preHandler as an authentication/authorization guard. */
 export function markGuard<T extends (...args: never[]) => unknown>(kind: GuardKind, handler: T): T {
-  Object.defineProperty(handler, GUARD, { value: kind, enumerable: false });
+  if (guards.has(handler)) throw new Error('This guard is already registered');
+  guards.set(handler, kind);
   return handler;
 }
 
 export function guardKindOf(handler: unknown): GuardKind | undefined {
-  return typeof handler === 'function'
-    ? ((handler as unknown as Record<symbol, GuardKind | undefined>)[GUARD] ?? undefined)
-    : undefined;
+  return typeof handler === 'function' ? guards.get(handler) : undefined;
 }
 
 export interface PublicRouteConfig {
@@ -105,7 +113,7 @@ export class GymRouteGuardError extends Error {
  *  - the same as the segment after /v1 (`/v1/:resource/...`);
  *  - any wildcard except the exact allowed ones (`ALLOWED_WILDCARD_URLS`, `OPTIONS *`).
  */
-function checkGymRoute(methods: string, url: string, guards: GuardKind[], isPublic: boolean) {
+function checkGymRoute(methods: string, url: string, routeGuards: GuardKind[], isPublic: boolean) {
   if (url.includes('*') && !isAllowedWildcard(methods, url)) {
     throw new GymRouteGuardError(
       methods,
@@ -141,11 +149,11 @@ function checkGymRoute(methods: string, url: string, guards: GuardKind[], isPubl
   if (isPublic) {
     throw new GymRouteGuardError(methods, url, 'gym routes cannot be declared public');
   }
-  if (!guards.includes('gym-permission')) {
+  if (!routeGuards.some((kind) => GYM_GUARD_KINDS.has(kind))) {
     throw new GymRouteGuardError(
       methods,
       url,
-      'gym routes must use a gym-permission guard (requireGymPermission); a session-only guard is not enough',
+      'gym routes must use a gym-permission guard (requireGymPermission or requireGymAccess); a session-only guard is not enough',
     );
   }
 }
@@ -156,18 +164,18 @@ export function enforceRouteClassification(app: FastifyInstance): RouteAccessRec
   app.addHook('onRoute', (route) => {
     const methods = ([] as string[]).concat(route.method).join(',');
     const url = route.url;
-    const guards = asArray(route.preHandler as preHandlerHookHandler | preHandlerHookHandler[])
+    const routeGuards = asArray(route.preHandler as preHandlerHookHandler | preHandlerHookHandler[])
       .map(guardKindOf)
       .filter((kind): kind is GuardKind => kind !== undefined);
     const declaredPublic = route.config?.access === 'public';
 
-    checkGymRoute(methods, url, guards, declaredPublic);
+    checkGymRoute(methods, url, routeGuards, declaredPublic);
 
-    if (guards.length > 0 && declaredPublic) {
+    if (routeGuards.length > 0 && declaredPublic) {
       throw new Error(`Route ${methods} ${url} is both guarded and declared public`);
     }
-    if (guards.length > 0) {
-      records.push({ method: methods, url, access: guards[guards.length - 1]! });
+    if (routeGuards.length > 0) {
+      records.push({ method: methods, url, access: routeGuards[routeGuards.length - 1]! });
       return;
     }
     if (declaredPublic) {

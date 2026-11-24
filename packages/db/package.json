@@ -5,7 +5,8 @@
   "description": "Prisma schema, migrations and database client",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./client": "./src/client-factory.ts"
   },
   "scripts": {
     "generate": "prisma generate",

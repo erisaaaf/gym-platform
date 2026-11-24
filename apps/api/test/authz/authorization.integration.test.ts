@@ -458,6 +458,20 @@ describe.skipIf(!hasTestDatabase)('authorization (TD-009) through the API', () =
     /** A guard marked as session-only: exactly what the classification check inspects. */
     const sessionOnly = markGuard('session', async () => {});
 
+    it('L-3a-3: a guard marker cannot be copied to another function or registered twice', async () => {
+      const realGymGuard = app.authorization!.requireGymPermission('memberships.read');
+      const copy = Object.assign(async () => {}, realGymGuard);
+      for (const symbol of Object.getOwnPropertySymbols(realGymGuard)) {
+        Object.defineProperty(copy, symbol, { value: 'gym-permission' });
+      }
+      await withFresh((fresh) => {
+        expect(() => fresh.get('/v1/gyms/:gymId/copied', { preHandler: copy }, handler)).toThrow(
+          GymRouteGuardError,
+        );
+      });
+      expect(() => markGuard('gym-permission', realGymGuard)).toThrow(/already registered/);
+    });
+
     it('a session-only guard on a gym route fails at registration', async () => {
       await withFresh((fresh) => {
         for (const url of [

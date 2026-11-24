@@ -1,4 +1,5 @@
-import { assertRestrictedRuntimeRole, checkDatabaseConnection, createPrismaClient } from '@gym/db';
+import { assertRestrictedRuntimeRole, checkDatabaseConnection } from '@gym/db';
+import { createPrismaClient } from '@gym/db/client';
 import { buildApp } from './app';
 import { loadEnv } from './config/env';
 import { setupAuth } from './modules/auth';

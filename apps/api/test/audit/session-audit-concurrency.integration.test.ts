@@ -11,7 +11,7 @@
  * Audit rows are never deleted; assertions use this test's own users and session IDs.
  */
 import { randomBytes, randomUUID } from 'node:crypto';
-import { createPrismaClient } from '@gym/db';
+import { createPrismaClient } from '@gym/db/client';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { App } from '../../src/app';
 import { hashSessionToken } from '../../src/modules/auth/hashed-session-adapter';

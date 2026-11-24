@@ -28,6 +28,7 @@ export const GYM_ROLE_PERMISSIONS: Readonly<Record<GymRole, readonly GymPermissi
       'gym.billing.manage',
       'staff.manage',
       'memberships.read', // approved 2026-11-22 (read-only membership listing)
+      'memberships.read.self', // approved 2026-11-24: own membership in this gym only
       'members.read',
       'members.create',
       'members.update',
@@ -53,6 +54,7 @@ export const GYM_ROLE_PERMISSIONS: Readonly<Record<GymRole, readonly GymPermissi
       // ROLE_ASSIGNMENT_RULES below.
       'staff.manage',
       'memberships.read', // approved 2026-11-22; Receptionist intentionally excluded
+      'memberships.read.self', // approved 2026-11-24: own membership in this gym only
       'members.read',
       'members.create',
       'members.update',
@@ -69,6 +71,7 @@ export const GYM_ROLE_PERMISSIONS: Readonly<Record<GymRole, readonly GymPermissi
       // expenses.manage ("configurable"), audit_log.read ("◐", scope undefined).
     ]),
     RECEPTIONIST: freeze<GymPermission>([
+      'memberships.read.self', // approved 2026-11-24: own membership in this gym only
       'members.read',
       'members.create',
       'members.update',
@@ -81,6 +84,7 @@ export const GYM_ROLE_PERMISSIONS: Readonly<Record<GymRole, readonly GymPermissi
       // Not granted pending decision: class schedule "◐" (scope undefined).
     ]),
     TRAINER: freeze<GymPermission>([
+      'memberships.read.self', // approved 2026-11-24: own membership in this gym only
       'members.read.assigned',
       'checkins.record.own',
       'classes.manage.own',
@@ -89,6 +93,7 @@ export const GYM_ROLE_PERMISSIONS: Readonly<Record<GymRole, readonly GymPermissi
       'member_data.read.shared', // still requires the member's DataShareGrant (TD-008)
     ]),
     MEMBER: freeze<GymPermission>([
+      'memberships.read.self', // approved 2026-11-24: own membership in this gym only
       'members.read.self',
       'members.update.self',
       'checkins.self',
