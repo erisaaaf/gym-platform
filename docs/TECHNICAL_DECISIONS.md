@@ -83,6 +83,11 @@ Status values:
   - This is compatible with PgBouncer / managed poolers in **transaction mode**. Session-level `SET` (without `LOCAL`) and session-mode assumptions are forbidden.
   - The API connects as a non-owner role without `BYPASSRLS` (`gym_app`). Tables are owned by a separate migration role (`gym_migrator`); table owners bypass RLS unless `FORCE ROW LEVEL SECURITY` is set, so RLS tables also use `FORCE`.
   - Phase 1 creates the two roles locally and verifies `gym_app` cannot run DDL. Phase 2 adds the policies and the isolation suite, including a test that runs through the pooler configuration used in production.
+- **Implementation note (2026-11-24, Phase 2 Step 3, layer 2; local, not committed):**
+  scoped repositories in `apps/api/src/data-access/` accept only guard-issued access objects
+  and add `gymId` and the scope filter themselves, inside `withTenantContext`. Route modules
+  cannot import the database package (ESLint + architecture test). Details:
+  IMPLEMENTATION_STATUS.md (M4 design).
 - **Implementation note (2026-11-23, Phase 2 Step 1):** gyms, memberships and roles have FORCE
   RLS keyed on the transaction-local `app.current_gym_id` (set only by `withTenantContext`).
   **Limitation, approved:** PostgreSQL custom settings can be set by any role, so `gym_app` can
@@ -361,7 +366,7 @@ The database also enforces hashing: `CHECK (token ~ '^sha256:[A-Za-z0-9_-]{43}$'
 `apps/api/test-e2e/web-proxy.e2e.ts` (through the real Next.js proxies). All pass locally;
 **Verified 2026-11-22:** GitHub Actions CI #4 on commit `bf95b60` passed (unit, integration and end-to-end proxy suites, all conditions above). Status: implemented and verified. The conditions above stay in force: any Better Auth upgrade must pass the adapter compatibility test and S1–S7 again.
 
-**Follow-up 2026-11-24 (approved, not implemented):** `/list-sessions` still returns the stored `sha256:` hash in the `token` field (it cannot be used as a token). It will be replaced by an explicit response allow-list without `token`; see IMPLEMENTATION_STATUS.md §6c (I-2b).
+**Follow-up 2026-11-24 (approved; implemented locally, not committed):** Better Auth's `/list-sessions` returns the stored `sha256:` hash in the `token` field (it cannot be used as a token). Our route now replaces the body with an explicit allow-list (`id, createdAt, updatedAt, expiresAt, ipAddress, userAgent, current`); see IMPLEMENTATION_STATUS.md §6c (I-2b).
 
 **Product-owner decision 2026-11-21:** option B approved **for isolated evaluation only**.
 TD-024 stays pending until the product owner reviews the option B test report. The wrapper

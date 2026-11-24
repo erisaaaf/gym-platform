@@ -133,9 +133,11 @@ a non-null `gymId` column.
    active, or the gym is suspended. The result is a `TenantContext { gymId, userId, roles,
 permissions }` attached to the request. Super Admins get access through an explicit,
    audit-logged _support access_ mechanism, not a silent bypass.
-2. **Data access layer:** repositories are built from a tenant-scoped Prisma client that
-   automatically adds `gymId` to every `where` and `data`. A query on a tenant table
-   without a context throws. Raw SQL is forbidden outside reviewed files.
+2. **Data access layer:** route handlers never get the database client. They pass a
+   guard-issued access object to a repository (`apps/api/src/data-access/`), which opens the
+   tenant transaction for that gym and adds `gymId` and the scope filter to every query. Raw
+   SQL and transactions are allowed only in `data-access/` and the auth/authz modules
+   (ESLint + architecture test).
 3. **Database layer:** PostgreSQL **Row-Level Security** policies on every tenant table
    compare `gymId` with a per-transaction setting (`app.current_gym_id`). If layers 1 and 2
    have a bug, the database still returns nothing.
@@ -225,9 +227,11 @@ role except Owner; Admin → Receptionist, Trainer, Member; nobody → Super Adm
   otherwise the API refuses to start (`apps/api/src/lib/route-access.ts`).
 - Gym routes (`/v1/gyms/...` or any `:gymId` parameter) must use a gym-permission guard; a
   session-only guard or a public declaration is refused at startup.
-- Scoped permissions (`.self`, `.assigned`, `.own`, `.shared`) cannot be used as a route guard
-  until the scoped data-access layer exists, so a narrow permission can never authorize an
-  unfiltered query.
+- Scoped permissions (`.self`, `.assigned`, `.own`, `.shared`) cannot be used with
+  `requireGymPermission`. They are used only through `requireGymAccess`, which issues a trusted
+  access object that the repositories in `apps/api/src/data-access/` require and turn into the
+  query filter, so a narrow permission can never authorize an unfiltered query (M4). Only
+  `memberships.read.self` is wired so far.
 - TD-029 two-factor is enforced on the server for Super Admins and for gym Owners, Admins and
   any account with payment permissions, account-wide and again per gym.
 - Only Super Admins can sign in on the Super Admin surface; other accounts get the same answer
