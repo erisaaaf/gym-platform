@@ -279,6 +279,38 @@ describe('architecture: scoped data-access boundaries (M4)', () => {
     expect(creators).toEqual(['src/server.ts']);
   });
 
+  it('server.ts creates exactly one client, and it is the exclusive runtime client', () => {
+    const file = join(SRC, 'server.ts');
+    const source = ts.createSourceFile(
+      file,
+      readFileSync(file, 'utf8'),
+      ts.ScriptTarget.Latest,
+      true,
+    );
+    const calls: ts.CallExpression[] = [];
+    const visit = (node: ts.Node) => {
+      if (
+        ts.isCallExpression(node) &&
+        ts.isIdentifier(node.expression) &&
+        node.expression.text === 'createPrismaClient'
+      ) {
+        calls.push(node);
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
+    expect(calls).toHaveLength(1);
+    const [options] = calls[0]!.arguments;
+    const exclusive =
+      options && ts.isObjectLiteralExpression(options)
+        ? options.properties.find(
+            (p): p is ts.PropertyAssignment =>
+              ts.isPropertyAssignment(p) && p.name.getText(source) === 'exclusive',
+          )
+        : undefined;
+    expect(exclusive?.initializer.kind).toBe(ts.SyntaxKind.TrueKeyword);
+  });
+
   it('gym route modules receive repositories, not the database client', () => {
     const facts = collect(files);
     const gymModules = facts.imports.filter(

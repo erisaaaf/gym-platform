@@ -6,6 +6,12 @@ export interface CreatePrismaClientOptions {
   connectionString: string;
   /** Log every SQL query (development only). */
   logQueries?: boolean;
+  /**
+   * The API runtime client (`apps/api/src/server.ts`): it must be the ONLY client in its process.
+   * Creating it fails if any client already exists, and once it exists every further
+   * `createPrismaClient` call fails (security review path d).
+   */
+  exclusive?: boolean;
 }
 
 export class MultipleDatabaseClientsError extends Error {
@@ -19,24 +25,27 @@ export class MultipleDatabaseClientsError extends Error {
 }
 
 let created = 0;
-
-/** Tests create several clients (runtime, migrator, fixtures roles). Vitest sets VITEST. */
-const isTestRun = () => process.env.VITEST !== undefined;
+let exclusiveCreated = false;
 
 /**
  * Creates a Prisma client backed by the `pg` driver adapter.
  *
  * Only `apps/api/src/server.ts`, the operator scripts and tests may import this module
- * (`@gym/db/client`; enforced by ESLint and apps/api/test/architecture.test.ts). Outside a test
- * run, a second call in the same process throws (path d: no module can open its own
- * connection next to the shared one).
+ * (`@gym/db/client`; enforced by ESLint and apps/api/test/architecture.test.ts).
+ *
+ * Path d, at runtime: the API process creates its client with `exclusive: true`, so no other
+ * client can exist next to it, in either order. There is no environment-variable exception.
+ * Processes that never create the API runtime client (test runners, the e2e harness, operator
+ * scripts) may use several clients, e.g. one per database role.
  */
 export function createPrismaClient({
   connectionString,
   logQueries = false,
+  exclusive = false,
 }: CreatePrismaClientOptions) {
-  if (created > 0 && !isTestRun()) throw new MultipleDatabaseClientsError();
+  if (exclusiveCreated || (exclusive && created > 0)) throw new MultipleDatabaseClientsError();
   created += 1;
+  if (exclusive) exclusiveCreated = true;
   const adapter = new PrismaPg({ connectionString });
   return new PrismaClient({
     adapter,

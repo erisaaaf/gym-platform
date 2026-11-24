@@ -15,7 +15,8 @@ async function main() {
     ...(env.NODE_ENV === 'development' ? { transport: { target: 'pino-pretty' } } : {}),
   };
 
-  const db = createPrismaClient({ connectionString: env.DATABASE_URL });
+  // The only database client in this process (path d): any other client, before or after, fails.
+  const db = createPrismaClient({ connectionString: env.DATABASE_URL, exclusive: true });
 
   // Security foundation (TD-006 / TD-022): refuse to run with a role that could bypass
   // Row-Level Security or change the schema.
