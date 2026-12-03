@@ -56,7 +56,7 @@ jobs:
       - name: Check Better Auth packages share one exact version (TD-023)
         run: node scripts/check-auth-versions.mjs
 
-      - uses: pnpm/action-setup@v5
+      - uses: pnpm/action-setup@v6
 
       - uses: actions/setup-node@v7
         with:
