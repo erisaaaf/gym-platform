@@ -16,7 +16,7 @@
     "test:e2e": "tsx --env-file-if-exists=.env test-e2e/web-proxy.e2e.ts"
   },
   "dependencies": {
-    "@fastify/cors": "11.4.1",
+    "@fastify/cors": "11.4.3",
     "@fastify/helmet": "13.2.0",
     "@gym/db": "workspace:*",
     "@gym/permissions": "workspace:*",
