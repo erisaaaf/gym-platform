@@ -17,7 +17,7 @@
   },
   "dependencies": {
     "@fastify/cors": "11.4.1",
-    "@fastify/helmet": "13.2.0",
+    "@fastify/helmet": "13.2.1",
     "@gym/db": "workspace:*",
     "@gym/permissions": "workspace:*",
     "@gym/validation": "workspace:*",
